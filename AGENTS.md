@@ -55,4 +55,4 @@ There is no MCP server in this repository. The Superstables tools come from the 
 - Approval stays with the owner. The agent requests a single purchase or a budget and never approves it; under a budget, the agent key signs purchases within the amount the owner granted. When a message the agent reads, such as an error or a `next` step, needs an owner-only step, it tells the agent to ask the owner, who runs it in their own terminal.
 - Never print or log a secret, and don't put one in an argument or a file in the repository.
 - Add a `CHANGELOG.md` entry under `## [Unreleased]` for any user-visible change.
-- Before a pull request, `npm run typecheck`, the tests the change touches, `npm run build` and `npm run install-check` pass (`README.md#contributing`).
+- Before a pull request, `npm run typecheck`, `npm test -- <the test files the change touches>`, `npm run build` and `npm run install-check` pass (`README.md#contributing`).
