@@ -23,6 +23,8 @@ const pkg = read("package.json");
 const lock = read("package-lock.json").packages as Record<string, any>;
 const EXACT = /^\d+\.\d+\.\d+$/;
 const nameOf = (key: string) => key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
+const overrideSpecs = (o: Record<string, any>): [string, string][] =>
+  Object.entries(o).flatMap(([name, v]) => (typeof v === "string" ? [[name, v] as [string, string]] : overrideSpecs(v)));
 
 const temp: string[] = [];
 const scratch = () => {
@@ -69,21 +71,21 @@ describe("pins", () => {
     expect(lock[""].dependencies).toEqual(pkg.dependencies);
   });
 
-  it("the bundled packages and the build tools are exact too, and so is the override", async () => {
+  it("the bundled packages and the build tools are exact too, and so are the overrides", async () => {
     const { BUDGET_ONLY_DEPENDENCIES } = await import("../../scripts/budget-build.mjs");
     for (const name of [...BUDGET_ONLY_DEPENDENCIES, "esbuild", "fflate", "typescript"]) {
       const spec = pkg.devDependencies[name];
       expect(spec, name).toMatch(EXACT);
       expect(lock[`node_modules/${name}`]?.version, name).toBe(spec);
     }
-    expect(pkg.overrides.jayson).toMatch(EXACT);
+    for (const [name, spec] of overrideSpecs(pkg.overrides)) if (!spec.startsWith("$")) expect(spec, name).toMatch(EXACT);
     expect(lock[""].devDependencies).toEqual(pkg.devDependencies);
   });
 
   it("the packages no exact spec reaches are exactly the three that are known", () => {
     const production = Object.entries<any>(lock).filter(([key, v]) => key && !v.dev && !v.optional && !v.devOptional);
     const pinned = new Set<string>();
-    for (const deps of [lock[""].dependencies, ...production.map(([, v]) => v.dependencies)]) {
+    for (const deps of [lock[""].dependencies, Object.fromEntries(overrideSpecs(pkg.overrides)), ...production.map(([, v]) => v.dependencies)]) {
       for (const [name, spec] of Object.entries<string>(deps ?? {})) if (EXACT.test(spec)) pinned.add(`${name}@${spec}`);
     }
     const floating = [...new Set(production.map(([key, v]) => `${nameOf(key)}@${v.version}`))].filter((id) => !pinned.has(id));
