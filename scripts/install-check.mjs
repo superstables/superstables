@@ -128,11 +128,14 @@ function installedVersions(nodeModules, where = new Map()) {
 
 // What the lockfile (package-lock.json, which the published npm-shrinkwrap.json is derived from) says an install of the
 // client gets: its production entries (no dev, no optional peers).
+const lockPackages = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")).packages;
 const tested = new Set(
-  Object.entries(JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")).packages)
+  Object.entries(lockPackages)
     .filter(([k, v]) => k && isProduction(v))
     .map(([k, v]) => `${k.slice(k.lastIndexOf("node_modules/") + "node_modules/".length)}@${v.version}`),
 );
+// viem pins ws exactly; the lockfile's override (package.json) moves it to the version the lockfile names.
+const viemWs = { pinned: `ws@${lockPackages["node_modules/viem"].dependencies.ws}`, overridden: `ws@${lockPackages["node_modules/ws"].version}` };
 
 /**
  * Checks an installed @superstables/client: dist/budget with its notices, no budget-only packages. `nodeModules` is the
@@ -157,11 +160,13 @@ function checkInstalled(route, nodeModules, { fromShrinkwrap = false, hasShrinkw
   const got = installedVersions(nodeModules, nestedUnder);
   // The root override that gives x402 the client's zod (package.json) is the lockfile's, and npm applies a package's
   // overrides only when it is the root, and its shrinkwrap only for a registry install. A route that installs from a file
-  // or a git URL therefore resolves x402's own `zod ^3` and nests a 3.x under @x402/*. That is the one extra it may have;
-  // the registry route, which npx runs, is held to the lockfile exactly.
+  // or a git URL therefore resolves x402's own `zod ^3` and nests a 3.x under @x402/*, and gives viem the ws it pins in
+  // place of the overridden one. Those are the only differences it may have; the registry route, which npx runs, is held
+  // to the lockfile exactly.
   const x402Zod = (p) => !fromShrinkwrap && /^zod@3\./.test(p) && nestedUnder.get(p)?.every((d) => /[\\/]node_modules[\\/]@x402[\\/][^\\/]+[\\/]node_modules$/.test(d));
-  const extra = [...got].filter((p) => !tested.has(p) && !x402Zod(p));
-  const missing = [...tested].filter((p) => !got.has(p));
+  const viemPin = !fromShrinkwrap && got.has(viemWs.pinned);
+  const extra = [...got].filter((p) => !tested.has(p) && !x402Zod(p) && !(viemPin && p === viemWs.pinned));
+  const missing = [...tested].filter((p) => !got.has(p) && !(viemPin && p === viemWs.overridden));
   check(route, `installs exactly the production versions package-lock.json resolved${fromShrinkwrap ? " (the published shrinkwrap)" : ""}`, !extra.length && !missing.length, [...extra.map((p) => `+${p}`), ...missing.map((p) => `-${p}`)].join(" "));
 }
 

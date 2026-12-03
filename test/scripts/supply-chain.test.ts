@@ -23,6 +23,9 @@ const pkg = read("package.json");
 const lock = read("package-lock.json").packages as Record<string, any>;
 const EXACT = /^\d+\.\d+\.\d+$/;
 const nameOf = (key: string) => key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
+type OverrideSpec = { parent: string; name: string; spec: string };
+const overrideSpecs = (o: Record<string, any>, parent = ""): OverrideSpec[] =>
+  Object.entries(o).flatMap(([name, v]) => (typeof v === "string" ? [{ parent, name, spec: v }] : overrideSpecs(v, name)));
 
 const temp: string[] = [];
 const scratch = () => {
@@ -69,14 +72,14 @@ describe("pins", () => {
     expect(lock[""].dependencies).toEqual(pkg.dependencies);
   });
 
-  it("the bundled packages and the build tools are exact too, and so is the override", async () => {
+  it("the bundled packages and the build tools are exact too, and so are the overrides", async () => {
     const { BUDGET_ONLY_DEPENDENCIES } = await import("../../scripts/budget-build.mjs");
     for (const name of [...BUDGET_ONLY_DEPENDENCIES, "esbuild", "fflate", "typescript"]) {
       const spec = pkg.devDependencies[name];
       expect(spec, name).toMatch(EXACT);
       expect(lock[`node_modules/${name}`]?.version, name).toBe(spec);
     }
-    expect(pkg.overrides.jayson).toMatch(EXACT);
+    for (const { name, spec } of overrideSpecs(pkg.overrides)) if (!spec.startsWith("$")) expect(spec, name).toMatch(EXACT);
     expect(lock[""].devDependencies).toEqual(pkg.devDependencies);
   });
 
@@ -86,6 +89,9 @@ describe("pins", () => {
     for (const deps of [lock[""].dependencies, ...production.map(([, v]) => v.dependencies)]) {
       for (const [name, spec] of Object.entries<string>(deps ?? {})) if (EXACT.test(spec)) pinned.add(`${name}@${spec}`);
     }
+    // an exact override pins its package only where its parent, a shipped package, depends on it
+    const parentDependsOn = (parent: string, name: string) => production.some(([key, v]) => nameOf(key) === parent && v.dependencies?.[name]);
+    for (const { parent, name, spec } of overrideSpecs(pkg.overrides)) if (EXACT.test(spec) && (!parent || parentDependsOn(parent, name))) pinned.add(`${name}@${spec}`);
     const floating = [...new Set(production.map(([key, v]) => `${nameOf(key)}@${v.version}`))].filter((id) => !pinned.has(id));
     expect([...new Set(floating.map((id) => id.slice(0, id.lastIndexOf("@"))))].sort()).toEqual(["@adraffy/ens-normalize", "@noble/ciphers", "@scure/base"]);
   });

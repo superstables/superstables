@@ -87,6 +87,9 @@
     },
     "@x402/evm": {
       "zod": "$zod"
+    },
+    "viem": {
+      "ws": "8.23.1"
     }
   },
   "devDependencies": {
