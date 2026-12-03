@@ -23,8 +23,9 @@ const pkg = read("package.json");
 const lock = read("package-lock.json").packages as Record<string, any>;
 const EXACT = /^\d+\.\d+\.\d+$/;
 const nameOf = (key: string) => key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
-const overrideSpecs = (o: Record<string, any>): [string, string][] =>
-  Object.entries(o).flatMap(([name, v]) => (typeof v === "string" ? [[name, v] as [string, string]] : overrideSpecs(v)));
+type OverrideSpec = { parent: string; name: string; spec: string };
+const overrideSpecs = (o: Record<string, any>, parent = ""): OverrideSpec[] =>
+  Object.entries(o).flatMap(([name, v]) => (typeof v === "string" ? [{ parent, name, spec: v }] : overrideSpecs(v, name)));
 
 const temp: string[] = [];
 const scratch = () => {
@@ -78,16 +79,19 @@ describe("pins", () => {
       expect(spec, name).toMatch(EXACT);
       expect(lock[`node_modules/${name}`]?.version, name).toBe(spec);
     }
-    for (const [name, spec] of overrideSpecs(pkg.overrides)) if (!spec.startsWith("$")) expect(spec, name).toMatch(EXACT);
+    for (const { name, spec } of overrideSpecs(pkg.overrides)) if (!spec.startsWith("$")) expect(spec, name).toMatch(EXACT);
     expect(lock[""].devDependencies).toEqual(pkg.devDependencies);
   });
 
   it("the packages no exact spec reaches are exactly the three that are known", () => {
     const production = Object.entries<any>(lock).filter(([key, v]) => key && !v.dev && !v.optional && !v.devOptional);
     const pinned = new Set<string>();
-    for (const deps of [lock[""].dependencies, Object.fromEntries(overrideSpecs(pkg.overrides)), ...production.map(([, v]) => v.dependencies)]) {
+    for (const deps of [lock[""].dependencies, ...production.map(([, v]) => v.dependencies)]) {
       for (const [name, spec] of Object.entries<string>(deps ?? {})) if (EXACT.test(spec)) pinned.add(`${name}@${spec}`);
     }
+    // an exact override pins its package only where its parent, a shipped package, depends on it
+    const parentDependsOn = (parent: string, name: string) => production.some(([key, v]) => nameOf(key) === parent && v.dependencies?.[name]);
+    for (const { parent, name, spec } of overrideSpecs(pkg.overrides)) if (EXACT.test(spec) && (!parent || parentDependsOn(parent, name))) pinned.add(`${name}@${spec}`);
     const floating = [...new Set(production.map(([key, v]) => `${nameOf(key)}@${v.version}`))].filter((id) => !pinned.has(id));
     expect([...new Set(floating.map((id) => id.slice(0, id.lastIndexOf("@"))))].sort()).toEqual(["@adraffy/ens-normalize", "@noble/ciphers", "@scure/base"]);
   });
