@@ -22,9 +22,11 @@ permissions:
   contents: read
 
 concurrency:
-  # a newer full run on main (or on a maint/ branch) supersedes an older one; a dispatch on another ref skips its jobs
+  # a newer full run on main (or on a maint/ branch) supersedes an older one; a dispatch on another ref skips its jobs.
+  # A nightly run never cancels a running run started by hand: it waits as the pending run. A run started by hand still
+  # cancels an older one, and, as always, a newer arrival replaces the one pending run of the group.
   group: ${{ github.ref == 'refs/heads/main' && 'ci-release' || startsWith(github.ref, 'refs/heads/maint/') && format('ci-release-{0}', github.ref_name) || format('ci-full-{0}', github.run_id) }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   build:
