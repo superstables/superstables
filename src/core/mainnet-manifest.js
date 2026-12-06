@@ -1,8 +1,8 @@
 // The mainnet manifest: every mainnet this client knows, one entry per testnet pair it already pays on, with the facts
 // signing and reading need and where each fact comes from. It is data only. ./mainnet-policy.js checks it whole, and
 // the chain tables (src/core/chain.ts, budget/evm/chains.mjs) and the RPC table (./rpc-endpoints.mjs) build their
-// mainnet entries from it while the operator's switch is on (SUPERSTABLES_ALLOW_MAINNET, ./chain-gate.js). While the
-// switch is off, no table holds a mainnet and every mainnet is refused, as in a build without this file.
+// mainnet entries from it unless the run is testnet-only (--testnet, ./mainnet-policy.js). In a testnet-only run no
+// table holds a mainnet and every mainnet is refused, as in a build without this file.
 //
 //   rail         "evm" (x402 exact, EIP-3009), "tempo" (MPP tempo.charge) or "solana" (x402 exact on SVM)
 //   chainId      the EIP-155 id; 0 on Solana, whose cluster is its genesis hash
@@ -15,14 +15,16 @@
 //   token        the token the testnet pair pays in, on this chain: every fact ./token-facts.js asks for, read on chain
 //   finality     kind: "finalized" (the RPC's finalized tag) or "instant" (every block is final; the RPC refuses the tag).
 //                typicalSeconds: how far finalized trailed the head. maxSpread: how far apart two RPCs' finalized
-//                heads may be, in blocks. Both measured on 18 Nov 2026 from the Superstables VPS.
+//                heads may be, in blocks. Both measured on 18 Nov 2026 from the Superstables VPS; typicalSeconds of Base,
+//                Arbitrum One, Robinhood Chain and Ethereum again on 19 Nov 2026 (RECHECKED), as the website's table.
 //   sources      where each fact comes from
 //
 // Facts read on 18 Nov 2026 with read-only calls (eth_chainId, eth_call of name, symbol, decimals, version and
 // DOMAIN_SEPARATOR, recomputed from the stated domain; getGenesisHash and getTokenSupply on Solana). Nothing was signed
-// or sent. Arc and Tempo use the same token address on mainnet as on their testnets: the chain id tells them apart.
+// or sent. Arc uses the same token address on mainnet as on its testnet: the chain id tells them apart.
 
 const MEASURED = "measured 18 Nov 2026 (latest minus finalized timestamp, finalized jumps over two minutes)";
+const RECHECKED = "measured 19 Nov 2026 (latest minus finalized block time on both endpoints, every 20 s for 10 minutes)";
 
 /** @type {import("./mainnet-policy.js").MainnetManifest} */
 export const MAINNET_MANIFEST = {
@@ -35,7 +37,7 @@ export const MAINNET_MANIFEST = {
       label: "Base",
       v1Name: "base",
       explorer: "https://basescan.org",
-      blockSeconds: 2,
+      blockSeconds: 0.2,
       // mainnet.base.org rate-limits eth_getLogs; Base Sepolia's public RPC takes 200 blocks at most.
       logRange: 200,
       nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
@@ -51,7 +53,7 @@ export const MAINNET_MANIFEST = {
         approveReset: false,
         source: ["https://developers.circle.com/stablecoins/usdc-contract-addresses"],
       },
-      finality: { kind: "finalized", typicalSeconds: 900, maxSpread: 5000, measured: `866 s; finalized jumped 1,768 blocks; ${MEASURED}` },
+      finality: { kind: "finalized", typicalSeconds: 1200, maxSpread: 5000, measured: `863 to 1,521 s; ${RECHECKED}; 866 s and finalized jumped 1,768 blocks, ${MEASURED}` },
       sources: {
         chainId: "https://docs.base.org/base-chain/quickstart/connecting-to-base",
         explorer: "https://docs.base.org/base-chain/quickstart/connecting-to-base",
@@ -110,7 +112,7 @@ export const MAINNET_MANIFEST = {
         approveReset: false,
         source: ["https://developers.circle.com/stablecoins/usdc-contract-addresses"],
       },
-      finality: { kind: "finalized", typicalSeconds: 900, maxSpread: 5000, measured: `882 s; finalized jumped 1,338 blocks; ${MEASURED}` },
+      finality: { kind: "finalized", typicalSeconds: 1020, maxSpread: 5000, measured: `820 to 1,190 s; ${RECHECKED}; 882 s and finalized jumped 1,338 blocks, ${MEASURED}` },
       sources: {
         chainId: "https://docs.arbitrum.io/for-devs/dev-tools-and-resources/chain-info",
         explorer: "https://docs.arbitrum.io/for-devs/dev-tools-and-resources/chain-info",
@@ -195,7 +197,7 @@ export const MAINNET_MANIFEST = {
         approveReset: false,
         source: ["https://developers.circle.com/stablecoins/usdc-contract-addresses"],
       },
-      finality: { kind: "finalized", typicalSeconds: 840, maxSpread: 1000, measured: `840 s; finalized jumped 32 blocks; ${MEASURED}` },
+      finality: { kind: "finalized", typicalSeconds: 960, maxSpread: 1000, measured: `780 to 1,140 s; ${RECHECKED}; 840 s and finalized jumped 32 blocks, ${MEASURED}` },
       sources: {
         chainId: "https://ethereum.org/developers/docs/networks/",
         explorer: "https://ethereum.org/developers/docs/networks/",
@@ -226,7 +228,7 @@ export const MAINNET_MANIFEST = {
         approveReset: false,
         source: ["https://docs.paxos.com/guides/stablecoin/usdg/mainnet"],
       },
-      finality: { kind: "finalized", typicalSeconds: 900, maxSpread: 10000, measured: `862 s; finalized jumped 3,335 blocks; ${MEASURED}` },
+      finality: { kind: "finalized", typicalSeconds: 1020, maxSpread: 10000, measured: `815 to 1,184 s; ${RECHECKED}; 862 s and finalized jumped 3,335 blocks, ${MEASURED}` },
       sources: {
         chainId: "https://docs.robinhood.com/chain/add-network-to-wallet",
         explorer: "https://docs.robinhood.com/chain/add-network-to-wallet",
@@ -247,12 +249,14 @@ export const MAINNET_MANIFEST = {
         { url: "https://rpc.tempo.xyz", operator: "tempo", source: "https://tempo.com/developers/docs/quickstart/connection-details" },
         { url: "https://tempo-rpc.publicnode.com", operator: "publicnode", source: "https://tempo.publicnode.com" },
       ],
-      // pathUSD, Tempo's reference USD stablecoin (TIP-20). Same address as on Moderato; chain 4217 is mainnet.
+      // OUSD (TIP-20, quote token pathUSD), read on both endpoints at the finalized block on 19 November 2026: symbol() OUSD,
+      // decimals() 6, currency() USD. Not pathUSD: "For balances and payments, most integrations should use OUSD" and
+      // "The user and merchant never hold pathUSD directly".
       token: {
-        symbol: "pathUSD",
-        address: "0x20C0000000000000000000000000000000000000",
+        symbol: "OUSD",
+        address: "0x20c0000000000000000000006a37DA5C996874BE",
         decimals: 6,
-        source: ["https://tempo.com/developers/docs/protocol/exchange/quote-tokens"],
+        source: ["https://tempo.com/developers/docs/guide/ousd", "https://tempo.com/developers/docs/protocol/exchange/quote-tokens"],
       },
       finality: { kind: "finalized", typicalSeconds: 1, maxSpread: 1000, measured: `0 s; finalized jumped 18 blocks; ${MEASURED}` },
       sources: {

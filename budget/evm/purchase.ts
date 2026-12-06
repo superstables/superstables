@@ -41,6 +41,7 @@ import {
   newJournal, readJournal, writeJournal, reconcileJournal, readSettlement, readPull, makeSafe, otherOpWithTx, addFee, exitCodeFor, pendingJournalsFor, scanJournals, atomicUsdc, REUSABLE, PENDING,
   type Journal, type JournalReferral, type OpState,
 } from "./ops.ts";
+import { testnetArg } from "../../src/core/mainnet-policy.js";
 
 /** The longest authorization a budget purchase signs: a seller asking for longer is refused (the x402 client signs exactly the seller's window). */
 export const MAX_AUTH_LIFETIME_S = 600;
@@ -50,6 +51,10 @@ export const MIN_AUTH_LIFETIME_S = 30;
 export const CLOCK_SLACK_S = 5;
 /** How long a purchase waits for another purchase (or recover) on the same agent key and chain before it refuses. */
 const KEY_WAIT_MS = 600_000;
+/** How long a purchase reads the chain for its own payment before it answers `unknown` and leaves the rest to reconcile. */
+const SETTLE_CHECK_MS = 45_000;
+/** The shortest log search a late read still gets. */
+const SETTLE_CHECK_FLOOR_MS = 5_000;
 /** The most of a 402 answer that is read: the x402 client reads the whole body of one, and a seller can send an endless one. */
 const MAX_CHALLENGE_BYTES = 65_536;
 /** The most of the seller's answer that is kept (buy saves it next to the journal). A longer answer is cut here and flagged. */
@@ -369,7 +374,7 @@ async function noteArrivals(j: Journal, agent: Address, tag?: string) {
   const now = await usdcBalance(agent);
   const extra = now - (before - gas);   // before - floor(fee/1e12) is the HIGHEST balance the purchase can leave: never a false report
   if (extra <= 0n) return;
-  const note = `the agent key holds ${usdc(extra)} ${SYM} more than before this purchase less its gas: money arrived from outside (a seller refund?). It is not gas reserve; the owner returns it with superstables budget recover --rail evm --chain ${CFG.key}`;
+  const note = `the agent key holds ${usdc(extra)} ${SYM} more than before this purchase less its gas: money arrived from outside (a seller refund?). It is not gas reserve; the owner returns it with superstables budget recover --rail evm${testnetArg()} --chain ${CFG.key}`;
   j.notes.push(note); writeJournal(j);
   console.log(oneLine(tag ? `[${tag}] ${note}` : note, 2000));
 }
@@ -415,7 +420,7 @@ async function purchaseLocked(o: PurchaseOpts, hold: { key: { release(): void } 
   if (o.recoveryOrder !== undefined && prior && collides(prior, url)) {
     const why = `operation ${o.op} has a journal for a different request than this order's attempt, so its outcome is unknown`;
     log(`REFUSED: ${why}`);
-    return { ...res, state: "unknown", journal: { ...j, state: "unknown", reason: why, next: `superstables budget reconcile --rail evm --chain ${CFG.key} --op ${o.op} (never pay again for this order)` }, exitCode: 5 };
+    return { ...res, state: "unknown", journal: { ...j, state: "unknown", reason: why, next: `superstables budget reconcile --rail evm${testnetArg()} --chain ${CFG.key} --op ${o.op} (never pay again for this order)` }, exitCode: 5 };
   }
   if (prior && !REUSABLE.includes(prior.state)) {
     const why = PENDING.includes(prior.state)
@@ -564,7 +569,7 @@ async function purchaseLocked(o: PurchaseOpts, hold: { key: { release(): void } 
       });
       if (!key.ok) throw new Stop("precheck",
         `REFUSED: another purchase is still using this agent key on ${CFG.label} after ${KEY_WAIT_MS / 1000} s (${oneLine(key.details, 300)}). Nothing was signed or pulled.`,
-        `buy again with the same --op once it has ended; if none is running, the owner checks in their own terminal and runs "superstables budget unlock --rail evm --chain ${CFG.key} --agent-key --confirm"`);
+        `buy again with the same --op once it has ended; if none is running, the owner checks in their own terminal and runs "superstables budget unlock --rail evm${testnetArg()} --chain ${CFG.key} --agent-key --confirm"`);
       hold.key = key;
       if (precheck) {
         const now = Math.floor(Date.now() / 1000);
@@ -597,11 +602,11 @@ async function purchaseLocked(o: PurchaseOpts, hold: { key: { release(): void } 
             const ops = open.slice(0, 5).map((p) => p.op).join(", ");
             throw new Stop("precheck",
               `REFUSED: ${open.length === 1 ? "operation" : "operations"} ${ops} pulled ${unreadable ? "an unknown amount of" : usdc(owed)} ${SYM} into the agent key and ${open.length === 1 ? "is" : "are"} not settled or returned in the journal; on ${CFG.label} that money is not gas reserve. Nothing was signed or pulled.`,
-              `run "${cmd("reconcile.ts", `--op ${open[0].op}`)}"; if it is still not settled, the owner runs "superstables budget recover --rail evm --chain ${CFG.key} --op ${open[0].op}", then buy again`);
+              `run "${cmd("reconcile.ts", `--op ${open[0].op}`)}"; if it is still not settled, the owner runs "superstables budget recover --rail evm${testnetArg()} --chain ${CFG.key} --op ${open[0].op}", then buy again`);
           }
         }
         if (GAS.isUsdc ? held > GAS.reserveMax! : held > 0n) {
-          const recover = `superstables budget recover --rail evm --chain ${CFG.key}`;
+          const recover = `superstables budget recover --rail evm${testnetArg()} --chain ${CFG.key}`;
           throw new Stop("precheck",
             `REFUSED: the agent key already holds ${usdc(held)} ${SYM}${GAS.isUsdc ? ` (more than the ${usdc(GAS.reserveMax!)} ${SYM} gas reserve it should hold)` : ""}: a seller refund or funds stranded by an earlier purchase arrived there. Nothing was signed or pulled.`,
             `owner: run "${recover}" to return the ${usdc(held)} ${SYM} to the owner (the agent key sends it back; the owner approves in their wallet only if something is left for them to do), then buy again with a new --op`);
@@ -712,6 +717,8 @@ async function purchaseLocked(o: PurchaseOpts, hold: { key: { release(): void } 
   res.response = { ...got, contentType: r.headers.get("content-type") ?? undefined };
   res.body = oneLine(got.bytes.subarray(0, 4096).toString("utf8").replace(/\s+/g, " "), 160);
   res.settleTx = res.settle?.transaction;
+  // kept as a place to look on chain, for this run and for reconcile; the journal's settleTx still comes from the chain alone
+  if (j.pullTx && typeof res.settleTx === "string" && /^0x[0-9a-fA-F]{64}$/.test(res.settleTx)) { j.settleHint = res.settleTx as Hex; writeJournal(j); }
   if (!res.settle && r.status === 402) {
     const pr = r.headers.get("payment-required");
     if (pr) try { res.sellerError = oneLine(JSON.parse(Buffer.from(pr, "base64").toString()).error); } catch {}
@@ -728,8 +735,12 @@ async function purchaseLocked(o: PurchaseOpts, hold: { key: { release(): void } 
   }
 
   // The seller's word is not evidence. Read the chain (own authorization nonce). RPC lag: a few short retries.
-  let s = await readSettlement(j);
-  for (let i = 0; !s.used && !s.canceled && i < 5 && (res.settle?.success || r.ok); i++) { await rpcPause(3000); s = await readSettlement(j); }
+  // One bounded check: a rate-limited RPC must not hold the purchase past an agent's tool limit. What it leaves unread is `unknown`, for reconcile.
+  const settleBy = Date.now() + SETTLE_CHECK_MS;
+  const left = () => ({ searchMs: Math.max(SETTLE_CHECK_FLOOR_MS, settleBy - Date.now()) });
+  console.log("checking the payment on chain");
+  let s = await readSettlement(j, left());
+  for (let i = 0; !s.used && !s.canceled && i < 5 && Date.now() < settleBy && (res.settle?.success || r.ok); i++) { await rpcPause(3000); s = await readSettlement(j, left()); }
   if (s.used && s.settleTx) {
     const rec = await reconcileJournal(j, { quiet: true });
     res.settleTx = rec.j.settleTx;
@@ -743,7 +754,7 @@ async function purchaseLocked(o: PurchaseOpts, hold: { key: { release(): void } 
   if (r.ok) {
     // The seller delivered but the chain does not show the payment yet. Do not cancel it (that would take the goods without paying):
     // the authorization stays valid until validBefore. Reconcile after that.
-    const rec = await reconcileJournal(j, { quiet: !!o.tag });
+    const rec = await reconcileJournal(j, { quiet: !!o.tag, ...left() });
     res.state = rec.j.state;
     res.settleTx = rec.j.settleTx;
     res.exitCode = exitCodeFor(rec.j.state, j.delivered);

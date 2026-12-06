@@ -1,6 +1,6 @@
 # Superstables client
 
-The client lets coding agents find paid services, check prices and pay from an owner-controlled wallet. It ships as a CLI (`superstables`), a TypeScript SDK, an agent skill and a plugin. Testnet by default: it uses test tokens. `SUPERSTABLES_ALLOW_MAINNET=1` is the operator's switch: it opens every mainnet in `src/core/mainnet-manifest.js` at once (`src/core/mainnet-policy.js`, `src/core/chain-gate.js`). Agents never set it: leave that variable unset. When you ask the owner to approve a mainnet payment, name the mainnet and the amount, as a wallet does: for example, `5 USDC on Base (mainnet)`.
+The client lets coding agents find paid services, check prices and pay from an owner-controlled wallet. It ships as a CLI (`superstables`), a TypeScript SDK, an agent skill and a plugin. Mainnet by default: every mainnet in `src/core/mainnet-manifest.js` is open (`src/core/mainnet-policy.js`, `src/core/chain-gate.js`). `--testnet` (`SUPERSTABLES_TESTNET=1`) makes a run testnet-only; the test suite sets it (`test/setup-offline.ts`). When you ask the owner to approve a mainnet payment, name the mainnet and the amount, as a wallet does: for example, `5 USDC on Base (mainnet)`.
 
 ## Set up and check
 

@@ -17,7 +17,8 @@ afterAll(() => { for (const h of homes) rmSync(h, { recursive: true, force: true
 afterEach(() => vi.unstubAllEnvs());
 const home = () => { const h = mkdtempSync(join(tmpdir(), "mainnet-manifest-")); homes.push(h); vi.stubEnv("SUPERSTABLES_HOME", h); return h; };
 
-const ON = { SUPERSTABLES_ALLOW_MAINNET: "1" };
+const ON = { SUPERSTABLES_TESTNET: "" };
+const OFF = { SUPERSTABLES_TESTNET: "1" };
 const copy = (): MainnetManifest => structuredClone(MAINNET_MANIFEST) as MainnetManifest;
 const base = (m: MainnetManifest) => m.chains.base as unknown as Record<string, any>;
 const baseRef = (m: MainnetManifest = MAINNET_MANIFEST as MainnetManifest) => ({ rail: "evm", key: "base", chainId: 8453, token: m.chains.base.token });
@@ -34,11 +35,13 @@ describe("the shipped mainnet manifest", () => {
     expect(Object.isFrozen(shippedManifest().chains.base.token)).toBe(true);
   });
 
-  it("has one mainnet for each testnet pair, on the same rail with the same token symbol and decimals", () => {
+  it("has one mainnet for each testnet pair, on the same rail with the same token symbol and decimals, but Tempo's OUSD", () => {
     expect(Object.keys(MAINNET_MANIFEST.chains).sort()).toEqual(Object.keys(PAIRS).sort());
     for (const [key, c] of Object.entries(MAINNET_MANIFEST.chains)) {
       const testnet = KNOWN_NETWORKS.find((n) => n.key === PAIRS[key])!;
-      expect({ rail: c.rail, symbol: c.token.symbol, decimals: c.token.decimals }, key).toEqual({ rail: testnet.rail, symbol: testnet.token.symbol, decimals: testnet.token.decimals });
+      // Tempo mainnet budgets and payments are in OUSD, Moderato's in pathUSD, which its sellers and faucet use.
+      const symbol = key === "tempo" ? "OUSD" : testnet.token.symbol;
+      expect({ rail: c.rail, symbol: c.token.symbol, decimals: c.token.decimals }, key).toEqual({ rail: testnet.rail, symbol, decimals: testnet.token.decimals });
     }
   });
 
@@ -59,20 +62,20 @@ describe("the shipped mainnet manifest", () => {
     expect(MAINNET_MANIFEST.chains.base.token).toMatchObject({ address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6, domain: { name: "USD Coin", version: "2" } });
     expect(MAINNET_MANIFEST.chains.robinhood.token).toMatchObject({ symbol: "USDG", address: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", domain: { name: "Global Dollar", version: "1" } });
     expect(MAINNET_MANIFEST.chains.solana).toMatchObject({ caip2: "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", genesisHash: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d" });
-    expect(MAINNET_MANIFEST.chains.tempo).toMatchObject({ chainId: 4217, token: { symbol: "pathUSD", address: "0x20C0000000000000000000000000000000000000" } });
+    expect(MAINNET_MANIFEST.chains.tempo).toMatchObject({ chainId: 4217, token: { symbol: "OUSD", address: "0x20c0000000000000000000006a37DA5C996874BE", decimals: 6 } });
   });
 
   it("leaves the chain tables as they were while the switch is off: testnets only", () => {
     expect(EVM_NETWORKS.map((n) => n.key)).toEqual(["base-sepolia", "arc-testnet", "arbitrum-sepolia", "polygon-amoy", "skale-base-sepolia", "ethereum-sepolia", "robinhood-testnet"]);
     expect(KNOWN_NETWORKS.map((n) => n.key)).toEqual([...EVM_NETWORKS.map((n) => n.key), "tempo-moderato", "solana-devnet"]);
     expect(KNOWN_NETWORKS.every((n) => n.testnet === true)).toBe(true);
-    expect(mainnetChains(undefined, {})).toEqual([]);
+    expect(mainnetChains(undefined, OFF)).toEqual([]);
     expect(mainnetChains(undefined, ON).map(([k]) => k)).toEqual(Object.keys(MAINNET_MANIFEST.chains));
     expect(mainnetChains("tempo", ON).map(([k]) => k)).toEqual(["tempo"]);
   });
 
-  it("refuses Base at the gate while the switch is off, with the switch named", () => {
-    expect(chainGate({ ...baseRef(), testnet: false })).toMatch(/^mainnet is off: .*SUPERSTABLES_ALLOW_MAINNET=1/);
+  it("refuses Base at the gate in a testnet-only run, with the flag named", () => {
+    expect(chainGate({ ...baseRef(), testnet: false })).toMatch(/^this run is testnet-only \(--testnet\), so mainnets are off/);
     expect(chainGate({ rail: "evm", key: "base-sepolia", testnet: true })).toBe("");
   });
 });
@@ -110,7 +113,7 @@ describe("the manifest check", () => {
     setMainnetPauseSource(() => "");
     try {
       expect(mainnetRefusal({ rail: "evm", key: "base", chainId: 8453, token }, m, ON)).toBe("");
-      expect(mainnetRefusal({ rail: "evm", key: "base", chainId: 8453, token }, m, {})).toMatch(/^mainnet is off/);
+      expect(mainnetRefusal({ rail: "evm", key: "base", chainId: 8453, token }, m, OFF)).toMatch(/^this run is testnet-only/);
       expect(mainnetRefusal({ rail: "evm", key: "base", chainId: 1, token }, m, ON)).toMatch(/chain id 1 here/);
       expect(mainnetRefusal({ rail: "tempo", key: "base", chainId: 8453, token }, m, ON)).toMatch(/on the tempo rail here/);
       expect(mainnetRefusal({ rail: "evm", key: "base", chainId: 8453, token: { ...token, domain: { name: "USDC", version: "2" } } }, m, ON)).toMatch(/token here is not the one/);
@@ -144,6 +147,6 @@ describe("the pause", () => {
     vi.stubEnv("SUPERSTABLES_MAINNET_PAUSE", "1");
     expect(mainnetSendRefusal(BASE_SEPOLIA)).toBe("");
     vi.stubEnv("SUPERSTABLES_MAINNET_PAUSE", "");
-    expect(mainnetSendRefusal({ ...baseRef(), testnet: false })).toMatch(/^mainnet is off/);
+    expect(mainnetSendRefusal({ ...baseRef(), testnet: false })).toMatch(/^this run is testnet-only/);
   });
 });

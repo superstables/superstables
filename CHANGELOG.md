@@ -7,6 +7,67 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.7] - Budget purchase checks on a rate-limited RPC
+
+### Fixed
+
+- **Budget purchases on a rate-limited RPC:** `budget buy` and `budget reconcile` on EVM chains now read the transaction the seller named and accept it only when its receipt on chain carries the purchase's own authorization and transfer. Rate-limited log searches could leave a settled purchase `unknown`.
+- **`budget buy` settlement checks:** EVM purchases use shorter log searches and show progress while checking payment on chain. Unresolved payments remain `unknown`; run `budget reconcile` again later.
+
+### Changed
+
+- **`unknown` says where to look:** unresolved EVM settlement checks now include the agent's explorer address in `next`, plus the seller's transaction when provided.
+- **Skill:** Base (mainnet) budget setup explains gas, the expected finality wait and checking the agent's address in the wallet.
+
+## [1.4.6] - Budget fee token and stablecoin list
+
+### Changed
+
+- **Tempo mainnet:** Available again, with budgets in OUSD (`--chain tempo`).
+- **The agent pays its Tempo network fee in the budget token:** The keychain counts a fee the account pays against the key's limit on the fee token, so a fee in any other token fails with `SpendingLimitExceeded`. `budget buy` now names the budget token as the fee token, and refuses (before anything is sent) a signed payment that names another or none, unless the seller pays the fee. Before, an owner whose wallet set another fee token could not pay from the budget.
+- **`pay` takes OUSD:** The default policy's `stablecoins` list is `[USDC, pathUSD, OUSD, USDG]`. A `policy.yaml` that writes its own list keeps it; add OUSD there to pay in it.
+
+### Fixed
+
+- **Tempo grant and revoke fee check:** With no fee token set in the owner's FeeManager, the check before the link follows Tempo's own order since T13: pathUSD if it covers the fee, else OUSD. Before, an owner with only OUSD was refused. With a fee token set, that token must cover the fee, as on chain.
+- **`budget status` on Tempo:** reads the remaining amount in the chain's token (it read only amounts printed in pathUSD).
+
+## [1.4.5] - Smart-account budgets and Base lookups
+
+### Fixed
+
+- **Smart-account budget steps:** Accept MetaMask delegated calls on Base, Arc, Arbitrum One, Polygon, Ethereum and Robinhood Chain with each chain's pinned contract code.
+- **Base payment lookups:** `status` and budget steps can again search up to a day of Base and Base Sepolia blocks. After the move to 0.2-second blocks, the limit had fallen to about 2 hours 24 minutes.
+
+## [1.4.4] - Mainnet chains
+
+### Changed
+
+- **Tempo mainnet:** Temporarily disabled; it will be turned back on soon. Tempo Moderato with `--testnet` is unchanged.
+
+## [1.4.3] - Budget steps waiting for finality
+
+`budget wait` says when a budget step is in a block and waiting for finality.
+
+### Fixed
+
+- **`budget wait` on a step in a block:** While superstables.com reports a budget step in a block that is not final yet, `wait` answers `landed` (exit 0, `final: false`), not `unknown` (exit 5). `reason` names the block and the chain, and how long the chain usually takes after inclusion to make it final: for example, "in block 38514772 on Base, waiting for finality: Base usually takes about 20 minutes after inclusion to make it final". `next` says the owner has nothing to do and to run `wait` again later. The time comes from superstables.com when it sends one, else from the client's own measured times.
+
+### Changed
+
+- **Finality times:** Measured again on 19 Nov 2026: Base about 20 minutes, Arbitrum One and Robinhood Chain about 17, Ethereum about 16.
+
+## [1.4.2] - Mainnet by default
+
+Mainnet by default; `--testnet` makes a run testnet-only.
+
+### Changed
+
+- **Mainnet by default:** The client uses mainnets with no setting: Base, Tempo and Solana are the default chains. `--testnet` (or `SUPERSTABLES_TESTNET=1`) makes a run testnet-only, with test tokens; without it a testnet chain is refused, and the refusal names the flag. `SUPERSTABLES_ALLOW_MAINNET` is no longer read. Existing testnet budgets need `--testnet` on every command, and commands the client prints for a testnet carry it. A mainnet budget's agent key must be in the OS keychain, so a first `budget setup` on a mainnet needs `--key-store os-keychain`, as the refusal says. An invalid `SUPERSTABLES_TESTNET` refuses every chain.
+- **Skill and plugin:** A single purchase through the connector can be on a mainnet, and the owner approves it in their wallet. The skill uses a testnet only when the owner asks for one, with `--testnet`, and still names the network and the amount before the owner approves.
+- **Mainnet notes removed:** The local approval pages no longer show a note under a mainnet payment, and messages to the owner no longer add a line after the mainnet amount. The network and the amount stay. On a testnet the line is "This uses test tokens."
+- **Testnet-only commands:** `seller top-up` (Base Sepolia) and Solana `budget rotate` (devnet) say to run again with `--testnet`.
+
 ## [1.4.1] - Mainnet quote label and find notes
 
 Testnet by default. Only the operator opens mainnet, with `SUPERSTABLES_ALLOW_MAINNET=1`; agents never set it.
@@ -18,7 +79,8 @@ Testnet by default. Only the operator opens mainnet, with `SUPERSTABLES_ALLOW_MA
 
 ### Changed
 
-- **Mainnet wording:** Messages to the owner, the approval pages, `--help` and the skill name a mainnet the way wallets do, with the amount and token: for example, `5 USDC on Base. This is on Base (mainnet).` The agent still names the mainnet and the amount before the owner approves. Testnets keep `(testnet)` and say they use test tokens.
+- **Mainnet wording:** Messages to the owner, the approval pages, `--help` and the skill name a mainnet the way wallets do, with the amount and token: for example, `5 USDC on Base (mainnet).` The agent still names the mainnet and the amount before the owner approves. Testnets keep `(testnet)` and say they use test tokens.
+- **Network named once:** A message to the owner about an approval, a Single purchase, a spent budget or a settled payment names the mainnet once, next to the amount, and then says only the operator turns mainnet on.
 
 ## [1.4.0] - Mainnet behind the operator switch, purchase reports
 
@@ -395,7 +457,13 @@ extension and how to confirm which build is running.
 - With `--wallet local` the key is a file on the machine, readable by any process running as the
   owner. That mode exists for a machine with no browser.
 
-[Unreleased]: https://github.com/superstables/superstables/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/superstables/superstables/compare/v1.4.7...HEAD
+[1.4.7]: https://github.com/superstables/superstables/compare/v1.4.6...v1.4.7
+[1.4.6]: https://github.com/superstables/superstables/compare/v1.4.5...v1.4.6
+[1.4.5]: https://github.com/superstables/superstables/compare/v1.4.4...v1.4.5
+[1.4.4]: https://github.com/superstables/superstables/compare/v1.4.3...v1.4.4
+[1.4.3]: https://github.com/superstables/superstables/compare/v1.4.2...v1.4.3
+[1.4.2]: https://github.com/superstables/superstables/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/superstables/superstables/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/superstables/superstables/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/superstables/superstables/compare/v1.2.0...v1.3.0

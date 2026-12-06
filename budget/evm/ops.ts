@@ -22,11 +22,12 @@ import { parseEventLogs, encodeFunctionData, parseSignature, parseAbi, toEventSe
 import {
   assertMainnetOpen,
   SYM,
-  OPS_DIR, USDC, CFG, RAIL, cmd, erc20Abi, publicClient, usdc, sleep, tx, retry, allowanceOf, usdcBalance, readUntil, feeOf, sendJournaled, receiptOf,
+  OPS_DIR, USDC, CFG, RAIL, EXPLORER, cmd, erc20Abi, publicClient, usdc, sleep, tx, retry, allowanceOf, usdcBalance, readUntil, feeOf, sendJournaled, receiptOf,
   GasShort, gasWords, oneLine, receiptAgreed, txAgreed, authorizationStateAgreed, agreementWords,
   type Wallet,
 } from "./lib.ts";
 import { searchLogs } from "../../src/core/log-windows.mjs";
+import { testnetArg } from "../../src/core/mainnet-policy.js";
 
 export type OpState = "quoted" | "submitted" | "settled" | "failed" | "refused_precheck" | "refused_chain" | "unknown" | "not_found"; // not_found: reconcile only
 
@@ -66,6 +67,8 @@ export type Journal = {
   auth?: { nonce: Hex; validBefore: number; validAfter: number; value: string; to: Address; from: Address };
   settleTx?: Hex;
   settleStatus?: "success" | "reverted";
+  /** The transaction the seller named in its answer. A place to look, never evidence: settleTx is set only from the chain. */
+  settleHint?: Hex;
   // an unsettled authorization is cancelled on chain before the pulled price is returned
   cancelTx?: Hex;
   cancelNonce?: number;
@@ -313,7 +316,7 @@ async function differentFinalNonceTransaction(j: Journal): Promise<Hex | undefin
     const top = head.number;
     for (const filter of filters) {
       const logStart = CFG.key === "ethereum-sepolia" && top > 9000n && start < top - 9000n ? top - 9000n : start;
-      const search = await searchLogs<{ removed: boolean; transactionHash: Hex | null; blockNumber: bigint | null }, Hex>(filter, { from: logStart, to: top, window: CFG.logRange ?? 1000, blockSeconds: CFG.blockSeconds }, async (logs) => {
+      const search = await searchLogs<{ removed: boolean; transactionHash: Hex | null; blockNumber: bigint | null }, Hex>(filter, { from: logStart, to: top, window: CFG.logRange ?? 1000, blockSeconds: CFG.blockSeconds, chainId: CFG.chainId }, async (logs) => {
         for (const log of logs) {
           if (log.removed || !log.transactionHash || log.blockNumber === null || log.blockNumber > top) continue;
           const identified = await candidate(log.transactionHash);
@@ -383,7 +386,7 @@ export type Settlement =
   | { kind: "used"; used: true; canceled: false; settleTx: Hex; status: "success"; transferOk: boolean; final: boolean; block: bigint };
 
 /** Latest use, canonical inclusion, and finality are separate observations. Read errors never imply use. */
-export async function readSettlement(j: Journal): Promise<Settlement> {
+export async function readSettlement(j: Journal, opts: { searchMs?: number } = {}): Promise<Settlement> {
   const auth = j.auth;
   if (!auth) return { kind: "unused", used: false, canceled: false };
   try {
@@ -422,18 +425,23 @@ export async function readSettlement(j: Journal): Promise<Settlement> {
       const transferOk = parseEventLogs({ abi: erc20Abi, logs: receipt.logs, eventName: "Transfer" }).some((l) => l.address.toLowerCase() === USDC.toLowerCase() && l.args.from.toLowerCase() === auth.from.toLowerCase() && l.args.to.toLowerCase() === auth.to.toLowerCase() && l.args.value === BigInt(auth.value));
       return { kind: "used", used: true, canceled: false, settleTx: hash, status: "success", transferOk, final, block: receipt.blockNumber };
     };
-    for (const hash of [j.settleTx, j.cancelTx]) {
+    // The seller's hash is read like any other: its receipt must carry this operation's own nonce and transfer, or it decides nothing.
+    for (const hash of [j.settleTx, j.cancelTx, j.settleHint]) {
       if (!hash) continue;
-      const found = await inspect(hash);
+      const found = await inspect(hash).catch((e) => { if (hash === j.settleHint) return undefined; throw e; });
       if (found) return found;
     }
-    const fromBlock = j.pullBlock ? BigInt(j.pullBlock) : latest.number > 3000n ? latest.number - 3000n : 0n;
+    // Older Base journals without a pull block still cover the former 6,000-second fallback.
+    const lookback = CFG.chainId === 8453 || CFG.chainId === 84532 ? BigInt(Math.ceil(6_000 / CFG.blockSeconds)) : 3000n;
+    const fromBlock = j.pullBlock ? BigInt(j.pullBlock) : latest.number > lookback ? latest.number - lookback : 0n;
     const top = latest.number;
+    // one allowance for both searches, so a caller's limit is the whole search's
+    const searchBy = opts.searchMs === undefined ? undefined : Date.now() + opts.searchMs;
     let covered = true;
     for (const event of events) {
       const search = await searchLogs(
         (from: bigint, to: bigint) => publicClient.getLogs({ address: USDC, event, args: { authorizer: j.agent, nonce: auth.nonce }, fromBlock: from, toBlock: to }),
-        { from: fromBlock, to: top, window: CFG.logRange ?? 1000, blockSeconds: CFG.blockSeconds },
+        { from: fromBlock, to: top, window: CFG.logRange ?? 1000, blockSeconds: CFG.blockSeconds, chainId: CFG.chainId },
         async (logs) => {
           for (const log of logs) {
             if (log.removed || log.blockNumber === null || log.blockNumber > top || !log.blockHash || !log.transactionHash) continue;
@@ -442,6 +450,7 @@ export async function readSettlement(j: Journal): Promise<Settlement> {
           }
           return undefined;
         },
+        searchBy === undefined ? {} : { searchMs: Math.max(1_000, searchBy - Date.now()) },
       );
       if (search.found) return search.found;
       if (!search.covered) covered = false;
@@ -511,7 +520,7 @@ async function replacementNotAgreed(j: Journal, replacement: Hex): Promise<strin
  *   not_found nothing can land for this operation: no pull was ever signed, or the agent's nonce at the pull's position was used
  *             by a different transaction while this pull is not on chain
  */
-export async function reconcileJournal(j: Journal, opts: { quiet?: boolean } = {}): Promise<{ j: Journal; verdict: "settled" | "failed" | "unknown" | "not_found" }> {
+export async function reconcileJournal(j: Journal, opts: { quiet?: boolean; searchMs?: number } = {}): Promise<{ j: Journal; verdict: "settled" | "failed" | "unknown" | "not_found" }> {
   if (j.state === "settled" && j.final !== false) return { j, verdict: "settled" };
   const log = (s: string) => { if (!opts.quiet) console.log(s); };
   const save = (state: OpState, reason: string | undefined, next: string, note: string) => {
@@ -566,10 +575,11 @@ export async function reconcileJournal(j: Journal, opts: { quiet?: boolean } = {
   }
   j.pulled = usdc(pull.moved ?? 0n);
 
-  let s = await readSettlement(j);
+  const settleOpts = opts.searchMs === undefined ? {} : { searchMs: opts.searchMs };
+  let s = await readSettlement(j, settleOpts);
   if (j.inclusionObserved && !s.used) {
     if (s.kind === "unused" || (s.kind === "canceled" && s.final)) {
-      const confirmation = await readSettlement(j);
+      const confirmation = await readSettlement(j, settleOpts);
       if (confirmation.kind === "unused" || (confirmation.kind === "canceled" && confirmation.final)) return lostInclusion();
       if (confirmation.used) s = confirmation;
       else return { j, verdict: j.state === "settled" ? "settled" : "unknown" };
@@ -591,7 +601,9 @@ export async function reconcileJournal(j: Journal, opts: { quiet?: boolean } = {
 
   if (s.kind === "unread" || s.kind === "pending" || (s.kind === "canceled" && !s.final) || !pull.final) {
     const reason = s.kind === "unread" || s.kind === "pending" ? s.reason : s.kind === "canceled" ? "the cancellation landed, but is not final on chain yet" : "the pull landed, but is not final on chain yet";
-    save("unknown", reason, `run "${cmd("reconcile.ts", `--op ${j.op}`)}" again later. Do not pay again.`, "chain read unresolved");
+    // an unread payment: say where it can be seen, so the agent can look before it asks the owner to
+    const look = s.kind === "unread" || s.kind === "pending" ? ` Check the agent's transfers at ${EXPLORER}/address/${j.agent}.${j.settleHint ? ` The seller named ${tx(j.settleHint)}.` : ""} A matching transfer alone does not confirm this purchase.` : "";
+    save("unknown", reason, `run "${cmd("reconcile.ts", `--op ${j.op}`)}" again later.${look} Do not pay again.`, "chain read unresolved");
     return { j, verdict: "unknown" };
   }
 
@@ -617,20 +629,20 @@ export async function reconcileJournal(j: Journal, opts: { quiet?: boolean } = {
     }
     const held = await usdcBalance(j.agent);
     const next = held > 0n
-      ? `${usdc(held)} ${SYM} is in the agent key (on a gas-in-${SYM} chain that includes its gas reserve). Owner: "superstables budget recover --rail evm --chain ${CFG.key} --op ${j.op}" (stops the allowance first, cancels the authorization if it is still open, then returns the price to the owner). Never pay again for this op.`
+      ? `${usdc(held)} ${SYM} is in the agent key (on a gas-in-${SYM} chain that includes its gas reserve). Owner: "superstables budget recover --rail evm${testnetArg()} --chain ${CFG.key} --op ${j.op}" (stops the allowance first, cancels the authorization if it is still open, then returns the price to the owner). Never pay again for this op.`
       : `the agent key holds 0 ${SYM}; check the owner balance by hand. Never pay again for this op.`;
     // the owner's price left their wallet and is not back: not a purchase that moved nothing, so not failed until returned
     save("unknown", `${why}; the price ${j.pulled} ${SYM} pulled from the owner has not been returned`, next, "unknown (pull landed, not settled, not returned)");
     return { j, verdict: "unknown" };
   }
   const until = new Date(j.auth!.validBefore * 1000).toISOString();
-  save("unknown", `the pull landed and a signed payment may still be settled by the seller until ${until} (chain time)`, `run "${cmd("reconcile.ts", `--op ${j.op}`)}" again after ${until}, or the owner runs "superstables budget recover --rail evm --chain ${CFG.key} --op ${j.op}" to stop the allowance, cancel the authorization and return the price now. Never pay again for this op.`, "unknown (authorization still valid)");
+  save("unknown", `the pull landed and a signed payment may still be settled by the seller until ${until} (chain time)`, `run "${cmd("reconcile.ts", `--op ${j.op}`)}" again after ${until}, or the owner runs "superstables budget recover --rail evm${testnetArg()} --chain ${CFG.key} --op ${j.op}" to stop the allowance, cancel the authorization and return the price now. Never pay again for this op.`, "unknown (authorization still valid)");
   return { j, verdict: "unknown" };
 }
 
 /** Why an agent step was not sent for lack of gas, and the way out (recover sends the agent gas before its own steps). */
 const gasShortNote = (e: GasShort, what: string) =>
-  `${gasWords(e.g, what)}. Nothing was signed. The owner runs "superstables budget recover --rail evm --chain ${CFG.key}": it sends the agent gas first, then finishes this`;
+  `${gasWords(e.g, what)}. Nothing was signed. The owner runs "superstables budget recover --rail evm${testnetArg()} --chain ${CFG.key}": it sends the agent gas first, then finishes this`;
 
 /** Agent signs CancelAuthorization for this op's nonce (EIP-712, USDC domain) and returns v, r, s. */
 async function signCancel(w: Wallet, nonce: Hex) {

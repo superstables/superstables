@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => rmSync(scratch, { recursive: true, force: true }));
 
 type Out = { code: number | null; stdout: string; stderr: string; result: any };
-const ON = { SUPERSTABLES_ALLOW_MAINNET: "1", SUPERSTABLES_TEMPO_RPC: "http://127.0.0.1:9" };
+const ON = { SUPERSTABLES_TESTNET: "", SUPERSTABLES_TEMPO_RPC: "http://127.0.0.1:9" };
 function run(cmd: string, args: string[], env: Record<string, string> = {}): Out {
   const base: Record<string, string | undefined> = { ...process.env, SUPERSTABLES_HOME: home };
   for (const k of ["SUPERSTABLES_MAINNET_PAUSE", "SUPERSTABLES_ALLOW_MAINNET", "SUPERSTABLES_BUDGET_CHAIN", "SUPERSTABLES_TEMPO_RPC", "SUPERSTABLES_SITE"]) delete base[k];
@@ -60,6 +60,26 @@ const reasonOf = (o: Out) => String(o.result?.reason ?? "");
 const BUY = ["--url", "http://127.0.0.1:9/paid", "--max", "0.01", "--op", "m1"];
 const GRANT = ["--amount", "0.05", "--expiry-seconds", "86400"];
 
+describe("the mainnet's budget token", () => {
+  it("is OUSD on Tempo and pathUSD on Moderato, and the seller check takes only the chain's own", () => {
+    const probe = `
+      const c = await import(${JSON.stringify(resolve(ROOT, "budget/tempo/lib/constants.mjs"))});
+      const p = await import(${JSON.stringify(resolve(ROOT, "budget/tempo/lib/precheck.mjs"))});
+      const charge = (currency) => ({ amount: "1000", currency, recipient: "0x2222222222222222222222222222222222222222", methodDetails: { chainId: c.CHAIN_ID } });
+      const verdict = (currency) => { const r = p.precheckCharge(charge(currency), { maxBase: 1000n }); return r.ok ? "ok" : r.code };
+      console.log(JSON.stringify({ chain: c.CHAIN.key, token: c.TOKEN_ADDRESS, label: c.TOKEN_LABEL, decimals: c.TOKEN_DECIMALS,
+        ousd: verdict("0x20c0000000000000000000006a37da5c996874be"), pathusd: verdict("0x20C0000000000000000000000000000000000000") }));`;
+    const read = (env: Record<string, string>) => {
+      const o = run(process.execPath, ["--input-type=module", "-e", probe], env);
+      expect(o.code, o.stderr).toBe(0);
+      return JSON.parse(o.stdout.trim().split("\n").pop()!);
+    };
+    expect(read({ SUPERSTABLES_BUDGET_CHAIN: "tempo", ...ON })).toEqual({ chain: "tempo", token: "0x20c0000000000000000000006a37DA5C996874BE", label: "OUSD", decimals: 6, ousd: "ok", pathusd: "wrong_token" });
+    expect(read({ SUPERSTABLES_BUDGET_CHAIN: "moderato", SUPERSTABLES_TESTNET: "1" })).toEqual({ chain: "moderato", token: "0x20C0000000000000000000000000000000000000", label: "pathUSD", decimals: 6, ousd: "wrong_token", pathusd: "ok" });
+  }, 60_000);
+});
+
+
 describe("the switch is off", () => {
   it.each([
     ["setup", ["setup", "--rail", "tempo", "--chain", "tempo"]],
@@ -70,7 +90,7 @@ describe("the switch is off", () => {
     const r = budget(args);
     expect(r.code).toBe(3);
     expect(r.result).toMatchObject({ ok: false, state: "refused_precheck" });
-    expect(reasonOf(r)).toMatch(/SUPERSTABLES_ALLOW_MAINNET|mainnet/);
+    expect(reasonOf(r)).toMatch(/testnet-only|mainnet/);
     expect(existsSync(keysDir())).toBe(false);
   }, 60_000);
 
@@ -111,7 +131,7 @@ describe("the switch is on: the agent key must be in the keychain where it signs
     const r = onMainnet("setup", []);
     expect(r.code).toBe(3);
     expect(reasonOf(r)).toMatch(KEYCHAIN_PREREQ);
-    expect(r.result.next).toMatch(/--chain tempo --key-store os-keychain/);
+    expect(r.result.next).toMatch(/--rail tempo --key-store os-keychain/);
     expect(existsSync(mainnetFile())).toBe(false);
     expect(kc.calls()).toEqual([]);
   }, 60_000);
@@ -155,7 +175,8 @@ describe("the switch is on: the agent key must be in the keychain where it signs
     expect(r.code).toBe(3);
     expect(reasonOf(r)).toMatch(/agent_key_unavailable.*not in the keychain/);
     expect(r.result).toMatchObject({ state: "refused_precheck", chain: "tempo" });
-    expect(r.result.next).toMatch(/--chain tempo/);
+    expect(r.result.next).toMatch(/--rail tempo/);
+    expect(r.result.next).not.toMatch(/--testnet/);
   }, 60_000);
 
   it("a locked keychain refuses buy (exit 3) and the site call, signing nothing", () => {
@@ -200,7 +221,7 @@ describe("the switch is on: the agent key must be in the keychain where it signs
     const r = onMainnet("revokeBudget", []);
     expect(r.code).toBe(3);
     expect(r.result).toMatchObject({ state: "refused_precheck", chain: "tempo", reason: "the public file names no owner or no agent" });
-    expect(r.result.next).toBe("superstables budget setup --rail tempo --chain tempo");
+    expect(r.result.next).toBe("superstables budget setup --rail tempo");
   }, 60_000);
 
   it("doctor reads the mainnet's own files: the keychain entry is checked, a plain key fails, and no faucet is offered", () => {
@@ -214,7 +235,7 @@ describe("the switch is on: the agent key must be in the keychain where it signs
     expect(ok.stderr).not.toContain(SECRET);
     plainFile();
     const plain = budget(["doctor", "--rail", "tempo", "--chain", "tempo"], ON);
-    expect(plain.stderr).toMatch(/FAIL\s+key storage: .*plain-text file.*--chain tempo --key-store os-keychain/);
+    expect(plain.stderr).toMatch(/FAIL\s+key storage: .*plain-text file.*--rail tempo --key-store os-keychain/);
   }, 90_000);
 
   it("an owner key file is a plain-text key and is refused on the mainnet", () => {

@@ -1,8 +1,8 @@
 import { finalityFor } from "../finality-policy.js";
 import { inclusion } from "../finality.js";
-// The MPP tempo.charge rail on Tempo (Moderato, and Tempo mainnet while the operator's switch is on), push mode: the
-// owner's own wallet sends one pathUSD transferWithMemo, with the memo bound to the seller's challenge, and the seller is
-// then shown the transaction's hash. Pinned in code: the Tempo chains of the chain table and their pathUSD. A challenge that asks for anything else is refused before the owner is asked: another
+// The MPP tempo.charge rail on Tempo (Moderato, and Tempo mainnet unless the run is testnet-only (--testnet)), push mode: the
+// owner's own wallet sends one transferWithMemo of the chain's token, with the memo bound to the seller's challenge, and the seller is
+// then shown the transaction's hash. Pinned in code: the Tempo chains of the chain table and their tokens. A challenge that asks for anything else is refused before the owner is asked: another
 // chain or token, a split between several recipients, the zero address or the token as recipient, the machine-token route, a memo of the seller's own, a seller that will not take a payment
 // the owner's wallet sends (pull only), a credential in a header of the seller's choosing, or an expiry that leaves no
 // time to approve.
@@ -104,10 +104,10 @@ export function judgeTempoCharge(challenge: MppChallenge, now: number = Date.now
     };
   }
   if (typeof request.currency !== "string" || request.currency.toLowerCase() !== network.token.address.toLowerCase()) {
-    return { supported: false, reason: `the currency is not pathUSD on ${network.label}` };
+    return { supported: false, reason: `the currency is not ${network.token.symbol} on ${network.label}` };
   }
   if (request.decimals !== undefined && request.decimals !== network.token.decimals) {
-    return { supported: false, reason: `the challenge quotes ${untrustedText(request.decimals, 10)} decimals; pathUSD has ${network.token.decimals}` };
+    return { supported: false, reason: `the challenge quotes ${untrustedText(request.decimals, 10)} decimals; ${network.token.symbol} has ${network.token.decimals}` };
   }
   const amount = typeof request.amount === "string" ? request.amount : "";
   if (!/^[1-9]\d{0,17}$/.test(amount)) return { supported: false, reason: "the amount is missing or malformed" };
@@ -118,7 +118,7 @@ export function judgeTempoCharge(challenge: MppChallenge, now: number = Date.now
     return { supported: false, reason: "a payment split between several recipients is not supported" };
   }
   // mppx's machine-token route settles through a swap contract this client has not verified on chain; the owner's wallet
-  // sends a plain pathUSD transfer. Anything but absent or false is refused.
+  // sends a plain transfer of the chain's token. Anything but absent or false is refused.
   if (details.machineTokenEnabled !== undefined && details.machineTokenEnabled !== false) {
     return { supported: false, reason: "the seller routes payment through the machine-token swap, which this client does not use" };
   }
@@ -162,10 +162,10 @@ interface RpcLog {
 
 /**
  * The Tempo chain a payment is on: the one its facts name, or undefined when this process's table does not hold it (a
- * mainnet payment read while the operator's switch is off). Never another chain in its place.
+ * mainnet payment read in a testnet-only run). Never another chain in its place.
  */
 const networkOf = (facts: Pick<PaymentFacts, "network">): TempoNetwork | undefined => tempoNetworkFor(facts.network);
-const notInTable = (facts: Pick<PaymentFacts, "network">) => `the chain ${untrustedText(facts.network, 60)} is not in this client's chain table now (a mainnet is there only while the operator's switch is on), so it was not read`;
+const notInTable = (facts: Pick<PaymentFacts, "network">) => `the chain ${untrustedText(facts.network, 60)} is not in this client's chain table now (a mainnet is there only outside a testnet-only run), so it was not read`;
 
 /** The RPC a Tempo chain is read through, after it has said it is that chain. */
 const primaryRpc = (network: TempoNetwork, options: ChainReadOptions) => verifiedRpc(network, options);

@@ -48,6 +48,7 @@ import { clearFileLock, inspectLockText, recoveryResult, paymentBusy } from '../
 import { groupAlive as groupOf, sameProcess } from "./procs.mjs";
 import { accountWaitingWords, cancelSiteRequest, readSiteRequest, siteText, siteWord, viewEvidence } from "./site.mjs";
 import { readCapped } from "./response.mjs";
+import { testnetArg } from "../src/core/mainnet-policy.js";
 
 /** A lock younger than this is never taken over, whatever its processes look like (startup: the record is being written). */
 export const STARTUP_GRACE_MS = 30_000;
@@ -1235,9 +1236,24 @@ export async function pageStateOf(record) {
     const stepAsked = linked && r.view.steps.some((s) => s?.wallet_asked === true || typeof s?.tx_hash === "string");
     // the reason an open request is still waiting, as a documented word only
     const reasonCode = typeof r.view?.reason_code === "string" ? siteWord("code", r.view.reason_code) : null;
-    return r.ok ? { status: `hosted:${siteWord("state", r.view.state)}`, linked, walletAsked: r.view.wallet_asked === true || typeof r.view.tx_hash === "string" || stepAsked, reasonCode } : { status: "hosted:unreachable" };
+    const landed = r.ok ? landedOf(r.view) : null;
+    return r.ok ? { status: `hosted:${siteWord("state", r.view.state)}`, linked, walletAsked: r.view.wallet_asked === true || typeof r.view.tx_hash === "string" || stepAsked, reasonCode, ...(landed ? { landed } : {}) } : { status: "hosted:unreachable" };
   }
   return pageState(record?.url);
+}
+
+/**
+ * The site's `landed` of a request that is sent and not final: the chain included its transaction (the open step's, on a link) in a
+ * block that is not final yet. { block, minutes }: `minutes` is read from the site's `final_in` ("in about 20 minutes") and is null
+ * when the site sends none (before website #778) or sends anything else; the site's text itself is never repeated. null when the
+ * request is not landed, or a step still waits for the owner.
+ */
+function landedOf(view) {
+  const l = view?.landed;
+  if (view?.state !== "sent" || view.final === true || !l || typeof l !== "object" || !Number.isSafeInteger(l.block) || l.block < 0) return null;
+  if (Array.isArray(view.steps) && view.steps.some((s) => s?.state === "awaiting_owner" || s?.state === "queued")) return null;
+  const m = typeof l.final_in === "string" ? /^in about ([1-9]\d{0,2}) minutes?$/.exec(l.final_in) : null;
+  return { block: l.block, minutes: m ? Number(m[1]) : null };
 }
 
 /** The most read of one answer from an owner page on this computer: its /state and /cancel answers are a few hundred bytes. */
@@ -1275,7 +1291,9 @@ export function pageWords(page, rail) {
     case "hosted:unknown": return "superstables.com cannot tell whether the wallet sent it; the command is finishing and the chain must be checked";
     case "hosted:linked": return "the owner added this agent to their account; the command is finishing";
     case "hosted:queued": return "the owner added this agent to their account; the next wallet step has not been asked yet";
-    case "hosted:sent": case "hosted:confirmed": case "hosted:failed": return "a transaction hash was reported; the command is checking it on chain";
+    case "hosted:sent": if (page.landed) return `the transaction is in ${rail === "solana" ? "slot" : "block"} ${page.landed.block}, which is not final yet`;
+      return "a transaction hash was reported; the command is checking it on chain";
+    case "hosted:confirmed": case "hosted:failed": return "a transaction hash was reported; the command is checking it on chain";
     case "hosted:unreachable": return "waiting for the owner (superstables.com did not answer just now)";
     case undefined: case null: return "waiting for the owner";
     default: return "the owner page has ended; the command is finishing";
@@ -1365,7 +1383,7 @@ function abandoned(record, hostedCancelled = false) {
 
 /** The final answer for an approval that may have sent and has no RESULT of its own: unknown, exit 5, read the chain next. */
 function sentUnknown(record, reason) {
-  const status = `superstables budget status --rail ${record.rail}${record.chain ? ` --chain ${record.chain}` : ""}`;
+  const status = `superstables budget status --rail ${record.rail}${testnetArg()}${record.chain ? ` --chain ${record.chain}` : ""}`;
   return { code: 5, result: { ok: false, command: record.command, rail: record.rail, chain: record.chain, state: "unknown", id: record.id, url: record.url, next: `${status}: read whether it landed before running this again`, reason } };
 }
 
@@ -1513,7 +1531,7 @@ export async function finishExpiredSetup(record) {
       before.hosted?.requestId !== h.requestId || recordMayHaveSent(before) || processesAlive(before) || startingUp(before) ? null : {
         code: 3, result: {
           ok: false, command: record.command, rail: record.rail, chain: record.chain, state: "refused_precheck", id: record.id, url: record.url,
-          reason: "the approval link expired on the site without a completed approval", next: `superstables budget setup --rail ${record.rail}${record.rail === "evm" ? ` --chain ${record.chain}` : ""} --hosted --site ${h.site}`,
+          reason: "the approval link expired on the site without a completed approval", next: `superstables budget setup --rail ${record.rail}${testnetArg()}${record.rail === "evm" ? ` --chain ${record.chain}` : ""} --hosted --site ${h.site}`,
         },
       }, { strict: record });
     return stored;

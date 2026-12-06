@@ -12,7 +12,7 @@ import { tempo as tempoMainnet, tempoModerato } from 'viem/tempo/chains'
 import { generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
 import type { Address, Hex } from 'viem'
 
-import { CHAIN, CHAIN_ENV, CHAIN_ID as CHAIN_ID_, CHAIN_PROBLEM, RPC_URL as RPC_URL_, TESTNET, TOKEN_DECIMALS as TOKEN_DECIMALS_, TOKEN_LABEL as TOKEN_LABEL_ } from './constants.mjs'
+import { CHAIN, CHAIN_ENV, CHAIN_ID as CHAIN_ID_, CHAIN_PROBLEM, RPC_URL as RPC_URL_, TESTNET, TOKEN_ADDRESS as TOKEN_ADDRESS_, TOKEN_DECIMALS as TOKEN_DECIMALS_, TOKEN_LABEL as TOKEN_LABEL_ } from './constants.mjs'
 import { HOME, agentKeyFile, ensurePrivateDir, ownerKeyFile, publicFile } from '../../paths.mjs'
 import { UNSAFE_SECRET_FILE, readSecretFile, replaceSecretFile } from '../../secret-file.mjs'
 import { RPC_MAX_BYTES, cappedRpcFetch } from '../../rpc.mjs'
@@ -32,14 +32,13 @@ export const CHAIN_ID: number = CHAIN_ID_
 /** The viem chain of CHAIN: the one object every client here is made with (a client made with only `testnet` picks by that flag). */
 export const VIEM_CHAIN = CHAIN.chainId === tempoModerato.id ? tempoModerato : tempoMainnet
 if (VIEM_CHAIN.id !== CHAIN.chainId) throw new Error(`the chain table says ${CHAIN.key} is chain ${CHAIN.chainId}, but viem's chain for it is ${VIEM_CHAIN.id}`)
-/** ` --chain tempo` on a mainnet, '' on Moderato (the default): added to every command a message tells the owner to run. */
-export const CHAIN_FLAG = CHAIN.testnet ? '' : ` --chain ${CHAIN.key}`
+/** ` --testnet` on Moderato, '' on Tempo (the default): added to every command a message tells the owner to run. */
+export const CHAIN_FLAG = CHAIN.testnet ? ' --testnet' : ''
 
-// pathUSD: Tempo's protocol-level reference USD stablecoin. Fixed address on
-// every Tempo chain (mainnet and testnets share the same precompile-style
-// address). 6 decimals. Also the default fallback fee token.
-// (constants.mjs holds the same values for the plain .mjs helpers.)
-export const TOKEN_ADDRESS: Address = Addresses.pathUsd
+// The budget token (constants.mjs): OUSD on Tempo, pathUSD on Moderato. The agent's key has its one limit on it, and every
+// transaction this client builds pays its fee in it (makeClient's feeToken): the keychain counts an account-paid fee against
+// the key's limit on the fee token, so a fee in any other token fails with SpendingLimitExceeded.
+export const TOKEN_ADDRESS: Address = TOKEN_ADDRESS_ as Address
 export const TOKEN_DECIMALS: number = TOKEN_DECIMALS_
 export const TOKEN_LABEL: string = TOKEN_LABEL_
 
@@ -286,7 +285,7 @@ export function tempoGate(): string {
 }
 
 /**
- * On a mainnet, throws when the operator's switch, the manifest or the pause has closed it since the command started: read
+ * On a mainnet, throws when the network mode, the manifest or the pause has closed it since the command started: read
  * right before each signature by the agent key and each broadcast. `signed`: something was already signed, and it stays on
  * this computer. A testnet always passes.
  */
@@ -309,7 +308,7 @@ export const isMainnetClosed = (err: unknown): boolean => mainnetClosedError(err
   const problem = CHAIN_PROBLEM || tempoGate()
   if (problem) {
     console.error(`REFUSED: ${problem}. Nothing was signed or sent.`)
-    console.log(`RESULT ${JSON.stringify({ ok: false, command: SCRIPT, rail: 'tempo', chain: CHAIN_PROBLEM ? oneLine(process.env[CHAIN_ENV], 40) : CHAIN.key, state: 'refused_precheck', reason: problem, next: CHAIN_PROBLEM ? 'nothing was signed or sent; use --chain moderato, or ask the operator about a mainnet' : CHAIN.testnet ? 'nothing was signed or sent' : SCRIPT === 'setup' && /OS keychain/.test(problem) ? `nothing was signed or sent; the key is kept in the OS keychain only: superstables budget setup --rail tempo${CHAIN_FLAG} --key-store os-keychain` : 'nothing was signed or sent; ask the owner: the refusal says what this mainnet still needs' })}`)
+    console.log(`RESULT ${JSON.stringify({ ok: false, command: SCRIPT, rail: 'tempo', chain: CHAIN_PROBLEM ? oneLine(process.env[CHAIN_ENV], 40) : CHAIN.key, state: 'refused_precheck', reason: problem, next: CHAIN_PROBLEM ? 'nothing was signed or sent; use --chain tempo, or --testnet for Moderato' : CHAIN.testnet ? 'nothing was signed or sent; run it again with --testnet if the owner asked for a testnet' : SCRIPT === 'setup' && /OS keychain/.test(problem) ? `nothing was signed or sent; the key is kept in the OS keychain only: superstables budget setup --rail tempo${CHAIN_FLAG} --key-store os-keychain` : 'nothing was signed or sent; ask the owner: the refusal says what this mainnet still needs' })}`)
     process.exit(3)
   }
 }
