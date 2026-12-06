@@ -29,7 +29,7 @@ function badRecipient(who, to, opts) {
 }
 
 /**
- * The seller's tempo.charge challenge request must be: pathUSD on this chain (Moderato, or Tempo mainnet), whole base units (no more
+ * The seller's tempo.charge challenge request must be: the budget token on this chain (pathUSD on Moderato, OUSD on Tempo mainnet), whole base units (no more
  * precision than the token has), at most `maxBase`, paid to `payTo` when one is given, and never to the zero address,
  * the token itself, the agent or the owner (the same for each split). `request.amount`
  * is in base units on the wire; any `decimals` field must match the token.
@@ -72,7 +72,7 @@ export function precheckCharge(request, opts) {
     const badSplit = badRecipient('a split recipient', s.recipient, opts)
     if (badSplit) return refuse('bad_recipient', badSplit)
   }
-  // mppx's machine-token route (methodDetails.machineTokenEnabled) pays through a swap contract, not a plain pathUSD
+  // mppx's machine-token route (methodDetails.machineTokenEnabled) pays through a swap contract, not a plain budget-token
   // transfer: the owner's machine token is approved to the swapper and swapped into the price. mppx takes it on its own when
   // the owner holds enough of that token. Nothing in this client checks that route, so a challenge that asks for it is refused.
   if (details.machineTokenEnabled != null && details.machineTokenEnabled !== false) {

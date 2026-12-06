@@ -78,7 +78,7 @@ Read the [security model](docs/security.md) before granting a budget: it says wh
 Install the CLI from npm:
 
 ```bash
-npm install -g @superstables/client@1.4.2
+npm install -g @superstables/client@1.4.7
 superstables --help
 superstables budget --help
 superstables seller credit
@@ -114,7 +114,7 @@ When run in a terminal, `superstables doctor` checks npm for a newer client rele
 
 ## Contributing
 
-From a checkout, run `npm run typecheck`, `npm test`, `npm run build` and `npm run install-check`.
+From a checkout, run `npm run typecheck`, `npm test -- <the test files your change touches>`, `npm run build` and `npm run install-check`.
 See [Live testnet checks](test/live/README.md) for tests that contact real sellers.
 
 ## Open source
