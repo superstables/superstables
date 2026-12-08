@@ -1,6 +1,6 @@
 # Superstables client
 
-[![Superstables on HEY Research Lab](https://heyresearch.xyz/badge/superstables.svg)](https://heyresearch.xyz/project/superstables)
+[![Superstables on HEY Research Lab](https://heyresearch.xyz/api/badge/superstables?style=pill)](https://heyresearch.xyz/project/superstables)
 
 Superstables lets coding agents find paid services, check prices and pay for what they need.
 With Budgets, you approve an amount in your wallet and the agent can spend within it. Single purchase lets you approve each purchase, both available on superstables.com or on your machine.
