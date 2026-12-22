@@ -68,6 +68,9 @@ balances, transaction hashes and ids will differ: use the values from your own r
 
 ## 1. Set up (owner)
 
+On mainnet, `superstables budget setup` requires `--key-store os-keychain` to store the agent key
+in your operating system’s keychain. The example below uses Arc Testnet.
+
 ```bash
 superstables budget setup --rail evm --testnet --chain arc-testnet
 ```
