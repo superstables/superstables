@@ -80,7 +80,7 @@ Read the [security model](docs/security.md) before granting a budget: it says wh
 Install the CLI from npm:
 
 ```bash
-npm install -g @superstables/client@1.4.7
+npm install -g @superstables/client@1.4.8
 superstables --help
 superstables budget --help
 superstables seller credit
