@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Corrected CLI examples for budget setup and testnet purchases. The guides now distinguish the chains and tokens available through the CLI and through HTTP and MCP on superstables.com.
+
 ## [1.4.7] - Budget purchase checks on a rate-limited RPC
 
 ### Fixed

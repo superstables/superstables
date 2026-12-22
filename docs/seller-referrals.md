@@ -5,7 +5,6 @@ client, the paid request carries a referral token signed by superstables.com. Yo
 verify that token with `@superstables/client/seller`, which uses Node built-ins only. You don't
 report sales to superstables.com.
 
-**Mainnet by default.** `--testnet` uses the testnets.
 Purchases, fees and statements are kept by superstables.com. The client carries
 the token from the index to your service, and this helper checks it; neither computes a fee.
 
@@ -168,7 +167,7 @@ sale is taken from it. Two commands work with it:
 
 ```bash
 superstables seller credit
-superstables seller top-up 25
+superstables seller top-up 25 --testnet
 ```
 
 The seller API key comes from `SUPERSTABLES_SELLER_API_KEY`, which the seller portal issues. It is
