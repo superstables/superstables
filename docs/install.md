@@ -403,7 +403,7 @@ that installation after preserving any records you still need.
 
 With `pay` in the default browser mode, that directory holds no key, and your funds in your wallet are
 not affected. It can hold keys in two cases, and deleting it makes any funds those keys hold
-unreachable. They are testnet funds, but check before you delete:
+unreachable. Check both locations for keys that hold funds before you delete the directory.
 
 - `wallet/key`, with `--wallet local`;
 - `keys/budget/`, the agent keys of `superstables budget`, which can hold gas the owner sent with

@@ -319,19 +319,20 @@ split a price between recipients, set a memo of their own, accept only payments 
 themselves, want the credential in a header of their choosing, or whose request expires in less
 than a minute or more than an hour are refused before anyone is asked, and so is a challenge an
 earlier payment already used: its memo would be the same. Before the page asks the wallet to send,
-it switches the wallet to Tempo Moderato and checks the chain it is on, and the client records that
+it switches the wallet to the selected Tempo network and verifies the chain. The client records that
 money may move, under the daily cap check, with the chain's latest block. The page checks the
-wallet's chain again right before it asks, the call it sends names Tempo Moderato's chain id, and
-it asks the wallet once per approval. The client then reads the owner's transaction and calls the
+wallet's chain again just before sending the request. It includes the selected network's chain ID
+and asks the wallet once per approval. The client then reads the owner's transaction and calls the
 seller only when the chain shows exactly this transfer with this payment's memo, mined after the
 wallet was asked. A wallet that was asked and did not answer, or whose rejection the page reports,
 leaves the attempt `uncertain`: a page's report is not proof that nothing was sent, since anything
 holding the approval link can post it. `superstables status` then searches the chain for the memo,
 in blocks after the one recorded, and never takes a transfer already recorded as another payment.
 
-Budget purchases on Tempo (`superstables budget buy --rail tempo`) are signed by the agent's access key through mppx, and the client checks the seller's challenge first. It refuses a challenge that turns on mppx's machine-token route (`machineTokenEnabled`), which would pay through a swap contract instead of a plain pathUSD transfer; one that names no realm, since its payment could then not be found on chain as this purchase's; one that stays open for more than ten minutes; and one whose payment split names a memo in the format this client uses to find its purchases, which could be counted as another purchase's payment. Before anything is signed, the purchase claims the challenge on this machine, in a file named by its payment memo, so a seller that hands the same challenge to two purchases cannot settle both against one payment. The signed payment is read back before it leaves the process, to the seller or to the RPC: it must make exactly the quoted pathUSD transfers and stay valid for at most ten minutes. mppx signs it for 25 seconds.
+Budget purchases (`superstables budget buy --rail tempo`) use OUSD on Tempo (mainnet) and pathUSD on Tempo Moderato (testnet). The client checks the seller's challenge before the agent's access key signs through mppx. It refuses a challenge that turns on mppx's machine-token route (`machineTokenEnabled`), which would pay through a swap contract instead of a direct token transfer; one that names no realm, since its payment could then not be found on chain as this purchase's; one that stays open for more than ten minutes; and one whose payment split names a memo in the format this client uses to find its purchases, which could be counted as another purchase's payment. Before anything is signed, the purchase claims the challenge on this machine, in a file named by its payment memo, so a seller that hands the same challenge to two purchases cannot settle both against one payment. The signed payment is read back before it leaves the process, to the seller or to the RPC: it must make exactly the quoted token transfers and stay valid for at most ten minutes. mppx signs it for 25 seconds.
 
-For x402 payments, public facilitators submit the transfer and pay the gas. A facilitator sees
+For x402 payments, a public facilitator usually submits the transfer and pays the gas. On Robinhood
+Chain and its testnet, the seller can submit the transfer and pay the gas itself. A facilitator sees
 the signed authorization or transaction, so it learns who paid whom and how much; it cannot
 alter the amount or the recipient, because those are inside what was signed. The client's facilitator helper tries the next facilitator when one cannot be
 reached, and stops when one refuses. Other sellers choose their own facilitators.
