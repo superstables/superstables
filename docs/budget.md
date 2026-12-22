@@ -9,9 +9,8 @@ or the owner revokes it. The chain enforces the allowance; no Superstables serve
 **Mainnet by default.** This page uses `--testnet` and the `evm` rail, where the budget is a
 USDC allowance, on Arc Testnet. Leave out `--chain arc-testnet` to use Base Sepolia, the testnet default; buying there
 needs a seller that takes payment on Base Sepolia.
-The same rail also runs on Arbitrum Sepolia, Polygon Amoy, SKALE Base Sepolia, Ethereum Sepolia and Robinhood Chain Testnet
-(test USDG).
-The `tempo` rail runs on Tempo Moderato and the `solana` rail on Solana devnet. See [Budget rails and chains](../budget/README.md).
+The same rail also runs on Base, Arc, Arbitrum One, Polygon, SKALE Base, Ethereum and Robinhood Chain (USDG), and their testnets.
+The `tempo` rail runs on Tempo and Tempo Moderato, and the `solana` rail on Solana and Solana devnet. See [Budget rails and chains](../budget/README.md).
 
 ## What the chain enforces
 
@@ -126,7 +125,7 @@ from the chain:
 RESULT {"ok":true,"command":"grant","rail":"evm","chain":"arc-testnet","state":"settled","final":true,"chain_final":null,"amount":"0.06","remaining":"0.06","tx":{"grant":"0x3500864caba62204475387fe2f578e7da08ca6e233ae8c18a8c4b77b11eb5763"},"expiry":null,"next":"none"}
 ```
 
-A budget approved on superstables.com is at most 1,000 in the chain's test token, or less where an owner-set limit applies.
+A budget approved on superstables.com is at most 1,000 in the chain's token, or less where an owner-set limit applies.
 A live budget is never replaced silently. If the owner explicitly asks to change it, revoke it
 first, then grant the amount they requested.
 
@@ -220,7 +219,9 @@ file deletion. [Security](security.md#hosted-approvals-and-buy-once-what-the-sit
 ## Replacing the agent key
 
 If an agent key may have been seen by someone else, replace it. `superstables budget rotate
---rail evm` (or `--rail solana`) is the command; run it in the owner's terminal, because the owner
+--rail evm` is the command, with `--testnet` when the key is on testnets. For Solana it is
+`superstables budget rotate --rail solana --testnet`: Solana rotation supports devnet only and refuses
+to run while a Solana mainnet budget is configured. Run it in the owner's terminal, because the owner
 approves each step, and start with `--plan`, which sends nothing. It retires the old address
 first, so this machine never grants, funds, sets up or buys with it again. Then, on every chain
 where that key is set up, the owner ends its allowance or delegate in their wallet, open purchases
@@ -235,8 +236,8 @@ revoke on chain, not the retired list, which is a file on this machine.
 ## Approve on superstables.com instead
 
 Use approval on superstables.com when the owner wants to approve from a device other than the machine running
-the agent. superstables.com supports Base Sepolia, Arc Testnet, Arbitrum Sepolia, Polygon Amoy,
-SKALE Base Sepolia, Ethereum Sepolia, Robinhood Chain Testnet, Tempo Moderato and Solana devnet.
+the agent. superstables.com supports Base, Arc, Arbitrum One, Polygon, SKALE Base, Ethereum,
+Robinhood Chain, Tempo and Solana, and their testnets.
 The owner needs a compatible wallet on that device and a superstables.com account. They sign in with an
 Ethereum or Solana wallet or an email address. An account admin links the wallets that approve on the account page:
 an Ethereum wallet for the EVM chains and Tempo, or a Solana wallet for Solana. Signing in and adding an agent do
@@ -247,8 +248,8 @@ and account checkpoints. At step 1, choose setup on superstables.com instead of 
 
 ```bash
 superstables budget setup --rail evm --testnet --chain arc-testnet --hosted
-superstables budget setup --rail tempo --hosted
-superstables budget setup --rail solana --hosted
+superstables budget setup --rail tempo --testnet --hosted
+superstables budget setup --rail solana --testnet --hosted
 ```
 
 Setup then prints an approval link and a match code. The owner opens it, signs in the first time (with a wallet,
@@ -298,7 +299,7 @@ its turn there: some agent hosts show the owner
 nothing of a turn until it ends. When the owner says they have approved, it checks:
 
 ```bash
-superstables budget wait --id <id> --shown
+superstables budget wait --testnet --id <id> --shown
 ```
 
 `--shown` says the approval link was written in a reply; without it, `wait` refuses.
@@ -322,7 +323,7 @@ command at a time per rail and chain.
 | 2 | Bad input. Nothing was done | Fix the command; read its `--help` |
 | 3 | Refused: no budget, over `--max`, the owner rejected it, the approval link expired. A refused new purchase signs nothing; a repeated `--op` may be a purchase already paid, so check `paid` and `tx` | Read `reason`, `tx` and `next`; tell the owner. Do not raise `--max` |
 | 4 | Paid, the seller did not deliver | Do not pay again; report the `tx` |
-| 5 | Outcome unknown, including an owner transaction that confirmed but differs from the plan, an owner command that may have sent and has no proof of how it ended, and a `buy` whose `--op` is still unresolved or held by another process | For a purchase, `superstables budget reconcile --rail evm --chain C --op ID`; never buy it again under a new id. For an owner command, `status` and the wallet's activity |
+| 5 | Outcome unknown, including an owner transaction that confirmed but differs from the plan, an owner command that may have sent and has no proof of how it ended, and a `buy` whose `--op` is still unresolved or held by another process | For a purchase, `superstables budget reconcile --rail R --chain C --op ID` with that purchase's own ID, rail and chain, adding `--testnet` if it was on a testnet; never buy it again under a new id. For an owner command, `status` and the wallet's activity |
 
 Every command and flag: [Budget CLI reference](cli-budget.md). The rails, every chain and its
 faucets, Tempo and Solana: [Budget rails and chains](../budget/README.md).

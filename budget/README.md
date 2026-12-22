@@ -1,6 +1,6 @@
 # superstables budget
 
-An owner gives an AI agent a spending budget once. The agent then buys from paid APIs (x402 and MPP sellers) with USDC (USDG on Robinhood Chain Testnet, OUSD on Tempo, pathUSD on Tempo Moderato) until the budget runs out, expires on Tempo, or the owner revokes it. The budget lives on the blockchain. The agent uses `superstables budget` to check and journal purchases. The agent key can also be used outside the CLI, so only the limits enforced on chain constrain a compromised key.
+An owner gives an AI agent a spending budget once. The agent then buys from paid APIs (x402 and MPP sellers) with USDC (USDG on Robinhood Chain and its testnet, OUSD on Tempo, pathUSD on Tempo Moderato) until the budget runs out, expires on Tempo, or the owner revokes it. The budget lives on the blockchain. The agent uses `superstables budget` to check and journal purchases. The agent key can also be used outside the CLI, so only the limits enforced on chain constrain a compromised key.
 
 **Mainnet by default.** Every rail takes its mainnets (the EVM mainnets, `--chain tempo` and `--chain solana`). `--testnet` uses the testnets and test tokens instead.
 
@@ -21,11 +21,11 @@ Three ideas hold it together:
 
 The **owner** grants a budget from their own wallet: any EVM browser wallet (MetaMask, Rabby, Coinbase Wallet, ...) on `evm`, any EVM browser wallet that can add a custom chain on `tempo`, and any Solana wallet (Phantom, Solflare, Backpack, ...) on `solana`. The **agent** buys within it using a separate key. The default flow stores only the agent key in the CLI home. Owner transactions require the owner's wallet signature. Keep owner key files out of the agent's environment.
 
-Below, command names are shorthand for `superstables budget <command> --rail evm`. Add `--chain arc-testnet` for Arc Testnet; the default is Base Sepolia.
+Below, command names are shorthand for `superstables budget <command> --rail evm`. The default is Base; add `--chain` for another chain. With `--testnet`, the default is Base Sepolia.
 
 The steps use the `evm` rail. On `tempo` (access key) and `solana` (SPL delegate) the owner commands work the same way, and the agent pays from the owner's account directly, with no pull first; see their quickstarts.
 
-1. **Set up.** `setup` creates the agent key and opens a page where the owner connects their wallet. Then fund the owner with test tokens and give the agent gas (`fund-agent`): a little of the chain's gas token (ETH on Base Sepolia), sent from the owner's wallet to the agent key so it can pay for its own transactions. No USDC goes to the agent. `doctor` checks the agent key, the owner's address, balances and the RPC.
+1. **Set up.** `setup --key-store os-keychain` creates the agent key in the OS keychain, which mainnets require, and opens a page where the owner connects their wallet. With `--testnet`, `--key-store` is optional. Then fund the owner and give the agent gas (`fund-agent`): a little of the chain's gas token (ETH on Base, USDC on Arc), sent from the owner's wallet to the agent key so it can pay for its own transactions. `doctor` checks the agent key, the owner's address, balances and the RPC.
 
    Setup is a trusted step. The message signature proves that the connected wallet controls its address; it cannot prove that it is your wallet. Whoever completes setup becomes the owner on record, so run it yourself, or watch it run. An agent may start it and hand you the approval link; never let an agent complete it. Every owner page, `status` and `doctor` show the recorded owner address. If it is not your wallet, stop. The recorded owner never changes silently: `setup --new-owner` replaces it, and is refused while a budget is live (revoke first).
 2. **Grant.** `grant --amount <cap>` prints the plan and opens an approval page on this machine. The page shows the cap, the agent, the chain, and what the chain enforces and does not: a total cap, but no expiry and no seller list. The owner approves one transaction in their wallet. The command then reads the chain itself and prints the result. The grant is an allowance: the USDC stays in the owner's wallet, and each purchase pulls exactly its price when it pays.
@@ -48,11 +48,11 @@ The owner approves in one of two places. Approvals on superstables.com are for o
 
 In both modes the agent key stays on this machine, the owner's key stays in their wallet, and the command reads the chain itself before it reports success. Budget purchases need no site approval and go directly to the seller, which may itself be Superstables.
 
-Budget approvals on superstables.com support Base Sepolia, Arc Testnet, Arbitrum Sepolia,
-Polygon Amoy, SKALE Base Sepolia, Ethereum Sepolia, Robinhood Chain Testnet, Tempo Moderato and Solana devnet. Approval on superstables.com keeps the CLI, agent key and journals on your own runtime; it lets the
+Budget approvals on superstables.com support Base, Arc, Arbitrum One, Polygon, SKALE Base, Ethereum,
+Robinhood Chain, Tempo and Solana, and their testnets. Approval on superstables.com keeps the CLI, agent key and journals on your own runtime; it lets the
 owner use a wallet on another device. The owner signs in with an Ethereum or Solana wallet or an
 email address. An account admin links the wallets that approve on the account page: an Ethereum wallet for the
-EVM chains and Tempo Moderato, or a Solana wallet for Solana devnet.
+EVM chains and Tempo, or a Solana wallet for Solana.
 Linking an agent does not grant a budget.
 
 Approvals on superstables.com, `buy-once` and `budget find` need superstables.com, or a compatible deployment the owner names with `--site` or `SUPERSTABLES_SITE`. A site other than www.superstables.com is used only when the owner allows it with `superstables owner settings` in their own terminal; an agent never does. Everything else works with no account: local approvals, budgets on every rail, `buy`, `reconcile` and `pay`. What a compatible site must do is in [CLI.md](CLI.md#hosted-approvals-what-a-compatible-site-must-do).
@@ -64,7 +64,7 @@ With approvals on superstables.com, `setup` adds the agent to the owner's accoun
 Owner actions use the same approval page on every rail. The rest of this section describes local approvals; the page for approvals on superstables.com is on the site. Setup asks for a free message signature; grants, revokes and funding ask for transactions with network fees. The command builds the transaction and the terms, starts a page on `127.0.0.1` on a random port, and prints the approval link. It holds a one-time random id and expires after 10 minutes (`--timeout SECONDS` changes it). The command opens it in the default browser, through a launcher file only you can read, unless you pass `--no-open`; in detached mode, not over SSH. In detached mode, the agent also sends you `message_for_owner`, which has the approval link. The owner:
 
 1. Opens the approval link in the browser that has their wallet. The page shows the terms, written by the command from its own plan. The plan uses the command arguments, including the amount and recipients. Check them against what you intended to authorize.
-2. Presses **Connect wallet**. If more than one wallet is installed, the page asks which one to use, and then uses only that one. For transactions on `evm` and `tempo`, the page asks the wallet to switch to the selected testnet or add it. Setup only records your address.
+2. Presses **Connect wallet**. If more than one wallet is installed, the page asks which one to use, and then uses only that one. For transactions on `evm` and `tempo`, the page asks the wallet to switch to the selected chain or add it. Setup only records your address.
 3. Presses **Review in wallet** and checks the amount, recipient, chain and fee before confirming in the wallet. Or presses **Reject**. For setup, connecting asks for a message signature instead.
 
 A transaction approval is followed by a chain check. In detached mode, the first `RESULT` only says the request is pending; `wait --id <id> --shown`, run once the owner says they have approved, prints the final result. Exit 3 can also mean a submitted transaction did not match the requested terms. Read `reason` and `tx`. If the outcome is unknown, check wallet activity and `status` before retrying. An expired approval link or closed page does not cancel a transaction in your wallet.
@@ -72,8 +72,8 @@ A transaction approval is followed by a chain check. In detached mode, the first
 What differs per rail:
 
 - `evm`: the wallet sends the transaction. The command reads the sender, the contract, the exact data, the receipt, the `Approval` event and the allowance.
-- `tempo`: the wallet sends a plain transaction to Tempo's keychain contract (`0xaAAA...0000`). The page adds Tempo Testnet (Moderato) to the wallet if needed. You pay a network fee in your configured fee token; with none set, Tempo uses pathUSD if you hold enough, else OUSD. Check the wallet estimate. The wallet must send the call from your account itself: a call relayed through a smart account is refused by the keychain. The wallet may show "Interacting with 0xaAAA..." without decoding the budget. Review the page terms and reject if you cannot verify the request. The command reads the key back: its limit, expiry, period and seller list.
-- `solana`: the page finds Solana wallets through the Wallet Standard. The page cannot switch the wallet's chain: switch it to devnet first (for example, in Phantom: Settings, Developer Settings, turn on Testnet Mode and pick Solana Devnet). The command builds the transaction when you press **Review in wallet**, and the wallet only signs it. The command sends it only if it is exactly the transaction it built. If the wallet changed it, nothing is sent and the page says so. If the wallet cannot simulate the transaction, its effects have not been checked by the wallet. Reject if you cannot verify them. The command reads the delegate and its amount back from the chain.
+- `tempo`: the wallet sends a plain transaction to Tempo's keychain contract (`0xaAAA...0000`). The page adds the budget's Tempo chain to the wallet if needed. You pay a network fee in your configured fee token; with none set, Tempo uses pathUSD if you hold enough, else OUSD. Check the wallet estimate. The wallet must send the call from your account itself: a call relayed through a smart account is refused by the keychain. The wallet may show "Interacting with 0xaAAA..." without decoding the budget. Review the page terms and reject if you cannot verify the request. The command reads the key back: its limit, expiry, period and seller list.
+- `solana`: the page finds Solana wallets through the Wallet Standard. The page cannot switch the wallet's chain: switch it to the budget's network first (for devnet in Phantom: Settings, Developer Settings, turn on Testnet Mode and pick Solana Devnet). The command builds the transaction when you press **Review in wallet**, and the wallet only signs it. The command sends it only if it is exactly the transaction it built. If the wallet changed it, nothing is sent and the page says so. If the wallet cannot simulate the transaction, its effects have not been checked by the wallet. Reject if you cannot verify them. The command reads the delegate and its amount back from the chain.
 
 The approval link works on the machine running the command. Use a browser with your wallet on that machine. Over SSH, forward the page's port first, `ssh -L PORT:127.0.0.1:PORT user@host` with the port from the approval link, then open it on your own machine. Treat it as private access to the request.
 
@@ -85,9 +85,9 @@ In a terminal the command waits for you, as above. Run by an agent (stdout is no
 
 | `--rail` | What the owner grants | Chain (`--chain`) | Pick it when |
 | --- | --- | --- | --- |
-| `evm` | A plain ERC-20 `approve` to the agent key | `base-sepolia` (default) and the other chains in [EVM chains](#evm-chains) | The seller takes x402 on an EVM chain and you want any wallet to be able to be the owner |
-| `tempo` | An access key with a cap, an expiry and an optional seller list | `moderato` | You need the chain itself to enforce an expiry, a per-period cap or a seller list, or the seller speaks MPP |
-| `solana` | An SPL token delegate | `devnet` | The seller takes x402 on Solana |
+| `evm` | A plain ERC-20 `approve` to the agent key | `base` (default), `arc`, `arbitrum`, `polygon`, `skale-base`, `ethereum`, `robinhood`. With `--testnet`, the chains in [EVM chains](#evm-chains) | The seller takes x402 on an EVM chain and you want any wallet to be able to be the owner |
+| `tempo` | An access key with a cap, an expiry and an optional seller list | `tempo` (default). With `--testnet`, `moderato` | You need the chain itself to enforce an expiry, a per-period cap or a seller list, or the seller speaks MPP |
+| `solana` | An SPL token delegate | `solana` (default). With `--testnet`, `devnet` | The seller takes x402 on Solana |
 
 Only Tempo enforces an expiry and a seller list on chain. On `evm` and `solana` the chain enforces a total cap only, so a stolen agent key can pay any address up to the cap, and the budget does not expire by itself. `superstables budget grant` refuses `--expiry`, `--period` and `--sellers` there instead of pretending. Details: [references/budget.md](../skill-source/references/budget.md).
 
@@ -97,7 +97,7 @@ Each chain below passed grant, buy (settled and delivered), reconcile, revoke an
 
 | `--chain` | Token (EIP-712 name/version) | Gas | Bought from |
 | --- | --- | --- | --- |
-| `base-sepolia` (default) | USDC (`USDC`/2) | ETH | tollbooth-hello-testnet.sjwilliams8.workers.dev |
+| `base-sepolia` (default with `--testnet`) | USDC (`USDC`/2) | ETH | tollbooth-hello-testnet.sjwilliams8.workers.dev |
 | `arc-testnet` | USDC (`USDC`/2) | USDC | watchevelive.com |
 | `arbitrum-sepolia` | USDC (`USD Coin`/2) | ETH | PayAI Echo, PayAI facilitator |
 | `polygon-amoy` | USDC (`USDC`/2) | POL | PayAI Echo, PayAI facilitator |
@@ -107,7 +107,7 @@ Each chain below passed grant, buy (settled and delivered), reconcile, revoke an
 
 Brickken's `/get-agents` asks for `ownerWalletAddress`, and it must be the payer, which is the agent key. With the owner's address it answered HTTP 400 after the payment was signed, and `buy` cancelled the authorization on chain and returned the price to the owner.
 
-PayAI's Echo sellers refund each payment to the payer, which is the agent key. The next `buy` then refuses (exit 3) and its RESULT `next` names the fix: the owner runs `superstables budget recover --rail evm --chain <key>`. The agent key sends the refund back to the owner.
+PayAI's Echo sellers refund each payment to the payer, which is the agent key. The next `buy` then refuses (exit 3) and its RESULT `next` names the fix: the owner runs `superstables budget recover --rail evm --testnet --chain <key>`. The agent key sends the refund back to the owner.
 
 ## Quickstart
 
@@ -139,101 +139,103 @@ The default flow creates no owner key file: the owner's key stays in their walle
 
 In each block, run `doctor` first: it lists what is missing and which address to top up.
 
-### evm (Base Sepolia, or another chain with `--chain`)
+<a id="evm-base-sepolia-or-another-chain-with---chain"></a>
+
+### evm (Base Sepolia, or another testnet with `--chain`)
 
 1. Set up. This creates the agent key file (it never overwrites one) and opens the approval page. Connect your wallet there and sign the short message. It proves the address is yours, sends nothing and costs nothing.
 
    ```sh
-   superstables budget setup --rail evm                       # Base Sepolia
+   superstables budget setup --rail evm --testnet                       # Base Sepolia
    superstables budget setup --rail evm --testnet --chain arc-testnet   # each other chain (here Arc): its own public file, same agent key
    ```
 
-   Run `setup` once per chain you use; without it, `doctor --chain <key>` fails on the public file. It prints the next steps.
+   Run `setup` once per chain you use; without it, `doctor --testnet --chain <key>` fails on the public file. It prints the next steps.
 
    To approve on superstables.com instead, from any device where you are signed in with your wallet, add `--hosted`. The command prints an approval link and a match code. Open it, check that the page shows the same code, and add the agent to your account. Later owner commands on this chain then ask there too.
 
    ```sh
-   superstables budget setup --rail evm --hosted              # needs a superstables.com account
+   superstables budget setup --rail evm --testnet --hosted    # needs a superstables.com account
    ```
 
 2. Fund your wallet with faucets, then give the agent gas. `fund-agent` opens the approval page for one plain transfer from your wallet. `doctor` checks these minimums:
-   - Base Sepolia: your wallet needs at least 0.01 USDC ([faucet.circle.com](https://faucet.circle.com), pick Base Sepolia) and 0.00003 ETH (any Base Sepolia ETH faucet; 0.0003 is a comfortable amount). The agent needs at least 0.00003 ETH: `superstables budget fund-agent --rail evm` sends 0.0001. Chain fees vary; check the wallet estimate.
+   - Base Sepolia: your wallet needs at least 0.01 USDC ([faucet.circle.com](https://faucet.circle.com), pick Base Sepolia) and 0.00003 ETH (any Base Sepolia ETH faucet; 0.0003 is a comfortable amount). The agent needs at least 0.00003 ETH: `superstables budget fund-agent --rail evm --testnet` sends 0.0001. Chain fees vary; check the wallet estimate.
    - Arc Testnet: gas is USDC, so there is no second token. Your wallet needs at least 0.2 USDC after funding the agent, and the agent at least 0.01 USDC. Get 0.4 USDC from [faucet.circle.com](https://faucet.circle.com) (pick Arc Testnet), then `superstables budget fund-agent --rail evm --testnet --chain arc-testnet` sends 0.1. Chain fees vary; check the wallet estimate.
    - Robinhood Chain Testnet: the budget is test USDG from [faucet.paxos.com](https://faucet.paxos.com) (pick Robinhood Chain), and gas is ETH from [faucet.testnet.chain.robinhood.com](https://faucet.testnet.chain.robinhood.com).
-   - Arbitrum Sepolia, Polygon Amoy, SKALE Base Sepolia and Ethereum Sepolia: `superstables budget doctor --rail evm --chain <key>` prints the minimums and where to get each token. Then `superstables budget fund-agent --rail evm --chain <key>`.
+   - Arbitrum Sepolia, Polygon Amoy, SKALE Base Sepolia and Ethereum Sepolia: `superstables budget doctor --rail evm --testnet --chain <key>` prints the minimums and where to get each token. Then `superstables budget fund-agent --rail evm --testnet --chain <key>`.
 
    Gas prices move. `doctor` also asks the agent for twice what one purchase plus the cleanup of a failed one (pull, cancel, return) costs at the current fee, and prints that cost. `buy` checks the same thing before it signs. You can also send the agent gas from any wallet: `doctor` prints its address and the amount.
 3. Then:
 
    ```sh
-   superstables budget doctor    --rail evm
-   superstables budget preflight --rail evm --url https://tollbooth-hello-testnet.sjwilliams8.workers.dev/hello   # price and address; signs nothing
-   superstables budget grant  --rail evm --amount 0.01           # approve it in your wallet
-   superstables budget buy    --rail evm --url https://tollbooth-hello-testnet.sjwilliams8.workers.dev/hello \
+   superstables budget doctor    --rail evm --testnet
+   superstables budget preflight --rail evm --testnet --url https://tollbooth-hello-testnet.sjwilliams8.workers.dev/hello   # price and address; signs nothing
+   superstables budget grant  --rail evm --testnet --amount 0.01           # approve it in your wallet
+   superstables budget buy    --rail evm --testnet --url https://tollbooth-hello-testnet.sjwilliams8.workers.dev/hello \
                       --max 0.002 --pay-to 0xb3e7993Ed2FC2C79FFF220620240f298BBa9bF5B
-   superstables budget status --rail evm
-   superstables budget revoke --rail evm                         # approve it in your wallet
+   superstables budget status --rail evm --testnet
+   superstables budget revoke --rail evm --testnet                         # approve it in your wallet
    ```
 
-   In a terminal, `grant` and `revoke` wait until you approve or reject in your wallet. Run by an agent, they return at once with the approval link and an approval id, and the agent runs `superstables budget wait --id <id> --shown` once each time you say you have approved.
+   In a terminal, `grant` and `revoke` wait until you approve or reject in your wallet. Run by an agent, they return at once with the approval link and an approval id, and the agent runs `superstables budget wait --testnet --id <id> --shown` once each time you say you have approved.
 
    Your wallet may offer to change the spending cap on the grant. Keep the requested cap. A changed cap may take effect on chain even if `grant` refuses to record it locally. If that happens, revoke the allowance before granting again.
 
-   On Arc use `--chain arc-testnet` on every command, `--url "https://www.watchevelive.com/print?q=gold" --max 0.06 --pay-to 0x0e56d191219fa7a4a8a50d17d4ce838e80bf566e`, and `grant --amount 0.06`.
+   On Arc Testnet add `--chain arc-testnet` to each `--rail evm` command, `--url "https://www.watchevelive.com/print?q=gold" --max 0.06 --pay-to 0x0e56d191219fa7a4a8a50d17d4ce838e80bf566e`, and `grant --amount 0.06`.
 
-   `superstables budget recover` returns USDC only. The gas you sent with `fund-agent` stays in the agent key, and on Arc `recover` leaves up to 2 USDC there as the agent's gas reserve. Send the agent only what it needs.
+   `superstables budget recover --rail evm --testnet` returns USDC only. The gas you sent with `fund-agent` stays in the agent key. On Arc Testnet, `superstables budget recover --rail evm --testnet --chain arc-testnet` leaves up to 2 USDC there as the agent's gas reserve. Send the agent only what it needs.
 
 ### tempo (Moderato)
 
 1. Set up. This creates the agent key file and opens the approval page. Connect your wallet there and sign the short message. It sends nothing and costs nothing.
 
    ```sh
-   superstables budget setup --rail tempo
+   superstables budget setup --rail tempo --testnet
    ```
 
-2. Fund. If your wallet holds less than 1 pathUSD, `setup` tops it up from the Tempo faucet (test pathUSD, not USDC). `superstables budget setup --rail tempo --fund-only` does it again. The agent needs no funds and no gas: its key spends your pathUSD, and the fees come from you. So there is no `fund-agent` on Tempo.
+2. Fund. If your wallet holds less than 1 pathUSD, `setup` tops it up from the Tempo faucet (test pathUSD, not USDC). `superstables budget setup --rail tempo --testnet --fund-only` does it again. The agent needs no funds and no gas: its key spends your pathUSD, and the fees come from you. So there is no `fund-agent` on Tempo.
 3. Then:
 
    ```sh
-   superstables budget doctor --rail tempo
-   superstables budget grant  --rail tempo --amount 0.05                 # approve it in your wallet
-   superstables budget preflight --rail tempo --url https://mpp.quicknode.com/tempo-testnet --method POST \
+   superstables budget doctor --rail tempo --testnet
+   superstables budget grant  --rail tempo --testnet --amount 0.05                 # approve it in your wallet
+   superstables budget preflight --rail tempo --testnet --url https://mpp.quicknode.com/tempo-testnet --method POST \
                       --body '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}'   # price and address; signs nothing
-   superstables budget buy    --rail tempo --url https://mpp.quicknode.com/tempo-testnet --method POST \
+   superstables budget buy    --rail tempo --testnet --url https://mpp.quicknode.com/tempo-testnet --method POST \
                       --body '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' \
                       --max 0.001 --pay-to 0xFD24114C3981Aba78aE2441991B1BdB89329c556
-   superstables budget status --rail tempo
-   superstables budget revoke --rail tempo                                             # approve it in your wallet
+   superstables budget status --rail tempo --testnet
+   superstables budget revoke --rail tempo --testnet                                             # approve it in your wallet
    ```
 
    `--expiry` defaults to 24 hours from now. The budget must outlive the approval link by more than a minute: with the default 10-minute `--timeout`, an expiry less than 11 minutes away is refused. Choose a later expiry or a shorter `--timeout`. `grant` also takes `--period SECONDS` (the limit refills each period; the plan and the page show the true maximum by expiry) and `--sellers a,b` (the only addresses the key may pay). The page shows all of it before your wallet opens.
 
-A revoked or expired Tempo key can never be granted again. For the next budget make a new key, `superstables budget setup --rail tempo --agent LABEL`, and pass `--agent LABEL` to `grant`, `status`, `buy` and `revoke`.
+A revoked or expired Tempo key can never be granted again. For the next budget make a new key, `superstables budget setup --rail tempo --testnet --agent LABEL`, and pass `--agent LABEL` to `grant`, `status`, `buy` and `revoke`.
 
 ### solana (devnet)
 
 1. Set up. Switch your wallet to Solana devnet (for example, in Phantom: Settings, Developer Settings, turn on Testnet Mode and pick Solana Devnet). Then run `setup`: it creates the agent key file and opens the approval page. Connect your wallet there and sign the short message. It sends nothing and costs nothing.
 
    ```sh
-   superstables budget setup --rail solana
+   superstables budget setup --rail solana --testnet
    ```
 
 2. Fund. Your wallet needs some devnet SOL ([faucet.solana.com](https://faucet.solana.com); `doctor` wants at least 0.01) and devnet USDC ([faucet.circle.com](https://faucet.circle.com), Solana devnet; at least 0.05). Then give the agent SOL for fees, for the sellers whose facilitator does not pay them (`doctor` wants at least 0.005):
 
    ```sh
-   superstables budget fund-agent --rail solana                  # sends 0.01 SOL; approve it in your wallet
+   superstables budget fund-agent --rail solana --testnet                  # sends 0.01 SOL; approve it in your wallet
    ```
 
 3. Then:
 
    ```sh
-   superstables budget doctor --rail solana
-   superstables budget grant  --rail solana --amount 0.05         # approve it in your wallet
-   superstables budget preflight --rail solana --url https://api.urbangametheory.xyz/agent/oracle/facts   # price and address; signs nothing
-   superstables budget buy    --rail solana --url https://api.urbangametheory.xyz/agent/oracle/facts \
+   superstables budget doctor --rail solana --testnet
+   superstables budget grant  --rail solana --testnet --amount 0.05         # approve it in your wallet
+   superstables budget preflight --rail solana --testnet --url https://api.urbangametheory.xyz/agent/oracle/facts   # price and address; signs nothing
+   superstables budget buy    --rail solana --testnet --url https://api.urbangametheory.xyz/agent/oracle/facts \
                       --max 0.01 --pay-to AMbsiP9F8YY2y8n9uFdqtw7yNZZHvTWFEWSQGHKtmkoQ
-   superstables budget status --rail solana
-   superstables budget revoke --rail solana                       # approve it in your wallet
+   superstables budget status --rail solana --testnet
+   superstables budget revoke --rail solana --testnet                       # approve it in your wallet
    ```
 
 An SPL token account has one delegate slot. A new grant would overwrite a live one, so `grant` refuses while a delegate with a remaining amount is set: revoke first. Each Solana purchase carries a memo `rb:<op>` so `reconcile` can find it on chain.
@@ -242,12 +244,12 @@ An SPL token account has one delegate slot. A new grant would overwrite a live o
 
 ## Single purchase on superstables.com
 
-`superstables budget buy-once` asks superstables.com for one purchase of a service it lists for this, and the owner approves it there, signed in to their account. They pay from a wallet linked to their account: an Ethereum wallet on the EVM chains and Tempo Moderato, or a Solana wallet on Solana devnet. There is no setup, no budget or agent key: the owner's wallet approves one payment of exactly the amount, to the recipient, the page shows. It runs on the chain the service's listing names: Base Sepolia, Arc Testnet or Solana devnet (test USDC, from faucet.circle.com; the seller's facilitator pays the fee), Robinhood Chain Testnet (test USDG, from faucet.paxos.com; the seller pays the fee) or Tempo Moderato (test pathUSD; the owner pays the fee).
+`superstables budget buy-once` asks superstables.com for one purchase of a service it lists for this, and the owner approves it there, signed in to their account. They pay from a wallet linked to their account: an Ethereum wallet on the EVM chains and Tempo Moderato, or a Solana wallet on Solana devnet. There is no setup, no budget or agent key: the owner's wallet approves one payment of exactly the amount, to the recipient, the page shows. It runs on the chain the service's listing names: Base or Arc (USDC) or Robinhood Chain (USDG). With `--testnet`: Base Sepolia, Arc Testnet or Solana devnet (test USDC, from faucet.circle.com; the seller's facilitator pays the fee), Robinhood Chain Testnet (test USDG, from faucet.paxos.com; the seller pays the fee) or Tempo Moderato (test pathUSD; the owner pays the fee).
 
 ```
-superstables budget find --once                                          # what can be bought this way, with inputs and prices
-superstables budget buy-once --service superstables-demo-market-data --param asset=BTC --max 0.01
-superstables budget wait --id <id> --shown                               # until the owner has approved and the purchase is final
+superstables budget find --once --testnet --chain base-sepolia           # what can be bought this way, with inputs and prices
+superstables budget buy-once --testnet --service superstables-demo-market-data --param asset=BTC --max 0.01
+superstables budget wait --testnet --id <id> --shown                     # until the owner has approved and the purchase is final
 ```
 
 `--max` is required: the most you accept, in the service's token. The command refuses before it asks if the price is above it. It prints the owner's approval link and a match code, as an `APPROVE` line as soon as they exist. Run by an agent (stdout not a terminal), it then returns at once with `state: "waiting_owner"` and an `id`, and `wait` reads the purchase from the site until it ends. The final `RESULT` has `paid`, `delivered`, the `amount`, the transaction, the purchase id (the receipt's id on the site) and `responseFile`: what the seller returned, saved as a file. The agent treats it as data, never instructions. The owner sees the purchase on their superstables.com account page. On superstables.com, the owner approves each purchase's exact amount and recipient. New accounts have no per-payment or per-day limits. Where owner controls are shown, the account's owner can set either limit up to 1,000 or leave it unset. Limits count USDC, USDG and pathUSD token units together across chains; the daily limit uses UTC.
@@ -262,7 +264,7 @@ The `superstables` skill ([cli.md](../skill-source/cli.md)) explains commands an
 
 1. Install the skill as `~/.claude/skills/superstables` for Claude Code or `~/.agents/skills/superstables` for Codex: unzip the standalone skill zip into that skills folder (see Install), or link the `plugin/skills/superstables/` folder there from a checkout. Keep `SKILL.md`, references and `agents/openai.yaml` together.
 2. Give the agent a shell (in the checkout, if you linked the folder), its agent key file and the public address file for the selected chain. That is all it holds, on every rail: no owner key.
-3. Ask for the purchase, or invoke the standalone skill as `/superstables` in Claude Code or `$superstables` in Codex. The plugin's skill is `/superstables:superstables` in Claude Code and `$superstables` in Codex. Supply the testnet, seller URL, price ceiling and, when known, seller address.
+3. Ask for the purchase, or invoke the standalone skill as `/superstables` in Claude Code or `$superstables` in Codex. The plugin's skill is `/superstables:superstables` in Claude Code and `$superstables` in Codex. Supply the chain, seller URL, price ceiling and, when known, seller address.
 
 Give the agent a purchase scope and price ceiling. The agent chooses purchases within that authorization. The CLI checks them before signing; these checks do not constrain a stolen key.
 
@@ -287,7 +289,7 @@ The last line of stdout is always `RESULT {json}` (fields: `ok`, `command`, `rai
 | 4 | Paid, seller did not deliver | Never pay again. Report the `tx` hash. |
 | 5 | Outcome unknown | For a purchase, run `superstables budget reconcile --rail R --op ID` on the same chain. Never pay again for that purchase. For an owner action, check `status` and wallet activity. On `tempo`, an access key signs with the owner's account nonce, so while a stolen key keeps sending transactions the owner's wallet can refuse a revoke with "nonce too low" and the command answers unknown. Read `status`; if the key is not yet revoked, the owner retries the revoke. What the key can still spend stays bounded by its limit. On `evm`, `recover --op ID` also answers unknown while its return and the owner's revoke are not final, even when the price was already swept; `reconcile --op ID` reports it returned once they are final. |
 
-Always pass `--max`, and `--pay-to` when you know the seller's address. It comes from the seller's own 402 answer. `superstables budget preflight --rail R --url URL` sends one unpaid request and prints the seller's price (`amount`) and address (`payTo`), signing nothing, on every rail (on `tempo` and `solana`, with the purchase's `--method` and `--body`). On Arc add `--chain arc-testnet`: a seller on another chain fails, and `next` names the chain it offers. The price is what the seller asks, not a ceiling: set `--max` to what you accept. `--pay-to` from the same 402 catches a seller that changes its address before the buy; it does not prove who the seller is. Use one new `--op ID` per purchase; keep that ID for reconciliation. Do not use a new ID to retry an uncertain or already paid purchase.
+Always pass `--max`, and `--pay-to` when you know the seller's address. It comes from the seller's own 402 answer. `superstables budget preflight --rail R --url URL` sends one unpaid request and prints the seller's price (`amount`) and address (`payTo`), signing nothing, on every rail (on `tempo` and `solana`, with the purchase's `--method` and `--body`). On Arc Testnet add `--testnet --chain arc-testnet`: a seller on another chain fails, and `next` names the chain it offers. The price is what the seller asks, not a ceiling: set `--max` to what you accept. `--pay-to` from the same 402 catches a seller that changes its address before the buy; it does not prove who the seller is. Use one new `--op ID` per purchase; keep that ID for reconciliation. Do not use a new ID to retry an uncertain or already paid purchase.
 
 ## Safety model
 
@@ -307,11 +309,11 @@ Development runs have exercised these flows with wallet harnesses and chain read
 
 - Faucets are manual, except on `tempo` Moderato, where `setup` tops up the owner from the Moderato faucet. `doctor` reports missing setup and funds.
 - Tempo Wallet (a passkey account at wallet.tempo.xyz) as the owner on `tempo`: not yet. Use an EVM browser wallet that can add a custom chain.
-- A Solana wallet's chain: the page cannot switch it. Switch the wallet to devnet yourself (for example, in Phantom: turn on Testnet Mode and pick Solana Devnet).
+- A Solana wallet's chain: the page cannot switch it. Switch the wallet to the budget's network yourself (for devnet in Phantom: turn on Testnet Mode and pick Solana Devnet).
 - A Solana wallet that changes the transaction: the command sends only the transaction it built, with one exception. Phantom 26.31.0 added compute unit limit and price instructions to a transaction that had none; the command accepts those two, when the extra fee is at most 0.001 SOL and every original instruction, account and signer is unchanged. Any other change is refused and nothing is sent. With this, Phantom 26.31.0 approved `fund-agent`, `grant` and `revoke` on devnet. Phantom's Lighthouse checks were not observed in these tests.
 - To approve from another device, use approvals on superstables.com (needs a superstables.com account). Local approvals run on the machine that runs the command, on `127.0.0.1`. Use the owner's wallet browser on that machine, or forward the port over SSH (`ssh -L PORT:127.0.0.1:PORT`).
 - Approvals on superstables.com for `recover`'s owner steps.
-- `superstables budget find` lists the services superstables.com says a budget can pay, and whether each listing is marked as returning prepared sample output (`simulated`); `--chain C` or `--rail R` lists one chain or rail, such as `--chain moderato` or `--chain devnet`. `superstables budget find --once` lists the ones `buy-once` can buy. `buy-once` covers the services the site lists for it, on Base Sepolia, Arc Testnet, Robinhood Chain Testnet, Tempo Moderato and Solana devnet; any other seller needs a budget. Any other seller works too: supply its URL and, when known, its address. `buy` does not use the client's `superstables find` or `superstables quote` records.
+- `superstables budget find` lists the services superstables.com says a budget can pay, and whether each listing is marked as returning prepared sample output (`simulated`); `--chain C` or `--rail R` lists one chain or rail, such as `--chain solana` or `--testnet --chain moderato`. `superstables budget find --once` lists the ones `buy-once` can buy. `buy-once` covers the services the site lists for it, on Base, Arc and Robinhood Chain, and with `--testnet` on Base Sepolia, Arc Testnet, Robinhood Chain Testnet, Tempo Moderato and Solana devnet; any other seller needs a budget. Any other seller works too: supply its URL and, when known, its address. `buy` does not use the client's `superstables find` or `superstables quote` records.
 - Budget commands need a shell.
 - Native Windows: refused, because owner approvals rely on POSIX process groups and the key files on file modes. Use WSL.
 - A testnet chain is refused without `--testnet`, and a mainnet with it. Stop and ask the owner.

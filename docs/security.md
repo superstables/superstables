@@ -1,6 +1,6 @@
 # Security model
 
-Superstables client 1.4.2 pays on mainnets by default; `--testnet` makes a run testnet-only, with test tokens. This page says what each way to pay protects
+Superstables client 1.4.7 pays on mainnets by default; `--testnet` makes a run testnet-only, with test tokens. This page says what each way to pay protects
 and what it does not.
 
 These payment flows have different boundaries:
@@ -884,7 +884,7 @@ says "not supported", there is no command for it yet; do not move key files by h
   public files as they are. It stops this client from arming the old key again. What stops a stolen
   key is the owner's revoke on chain, which `rotate` makes before it moves the key. A plain revoke, without `rotate`,
   does not retire the key: the owner can grant it again. `superstables budget recover --rail evm
-  [--chain C]` (`--chain` defaults to Base Sepolia) alone returns USDC the agent key still holds to
+  [--chain C]` (`--chain` defaults to Base, or to Base Sepolia with `--testnet`) alone returns USDC the agent key still holds to
   the owner. It needs gas in the agent key (the owner sends some first if it is short), and on a
   chain where USDC pays for gas (Arc Testnet) it leaves the agent's gas reserve.
 - **Owner key.** It stays in the owner's wallet, which the client does not manage. `setup
