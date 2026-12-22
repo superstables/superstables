@@ -692,7 +692,7 @@ explain(
     money: "no. Nothing is signed or sent; the seller is asked for its price without payment.",
     who: "the agent or the owner.",
     examples: [
-      "superstables quote --service x402-coin-api.vercel.app --param symbol=BTC",
+      "superstables quote --testnet --service x402-coin-api.vercel.app --param symbol=BTC",
       "superstables quote --testnet 'https://www.superstables.com/api/demo/market?asset=ETH'",
     ],
     prints:

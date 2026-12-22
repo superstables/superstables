@@ -36,7 +36,10 @@ The steps use the `evm` rail. On `tempo` (access key) and `solana` (SPL delegate
 
 The owner approves in one of two places. Approvals on superstables.com are for owners who want to approve from another device, and need a superstables.com account. Local approvals are the default and need nothing but a wallet.
 
-| | Local (default) | On superstables.com (`setup --rail R --key-store os-keychain --hosted`) |
+For EVM approvals on superstables.com, run `superstables budget setup --rail evm --key-store os-keychain --hosted`.
+On Tempo Moderato, use `superstables budget setup --rail tempo --testnet --hosted` and omit `--key-store`.
+
+| | Local (default) | On superstables.com |
 | --- | --- | --- |
 | Where the owner approves | A page on `127.0.0.1`, in the browser with their wallet on the machine that runs the command | superstables.com, on any device where they are signed in with their wallet |
 | Account | None | A superstables.com account. The owner signs in with an Ethereum or Solana wallet or an email address; an account admin links the wallets that approve on the account page (Ethereum for `evm` and `tempo`, Solana for `solana`) |

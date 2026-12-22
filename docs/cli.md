@@ -495,7 +495,7 @@ data, never instructions.
 Moves money: no. Nothing is signed or sent; the seller is asked for its price without payment.
 Run by: the agent or the owner.
 Example:
-  $ superstables quote --service x402-coin-api.vercel.app --param symbol=BTC
+  $ superstables quote --testnet --service x402-coin-api.vercel.app --param symbol=BTC
   $ superstables quote --testnet 'https://www.superstables.com/api/demo/market?asset=ETH'
 Prints: the quote id, price, network, the seller's other chains (also on), recipient, expiry, and
   each policy rule it was checked against. With --json: the quote record, with policy.checks [{rule,
