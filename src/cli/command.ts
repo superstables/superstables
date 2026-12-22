@@ -198,13 +198,13 @@ explain(
       }
       console.log("");
       console.log("Next: `superstables doctor` checks the machine; `superstables find` lists what can be bought.");
-      console.log("On-chain budgets are set up separately: `superstables budget setup --rail evm`.");
+      console.log("On-chain budgets are set up separately: `superstables budget setup --rail evm --key-store os-keychain`.");
     }),
   {
     notes: [
       "Safe to run again: it never overwrites the policy or a key. With --wallet local it also creates " +
         "this machine's wallet key. This is the setup for `pay`; budgets start with " +
-        "`superstables budget setup --rail evm`.",
+        "`superstables budget setup --rail evm --key-store os-keychain`.",
     ],
     money: "no.",
     who: "the owner, once per machine.",
@@ -566,8 +566,8 @@ explain(
         "could pay it; simulated is yes when the listing marks the output as prepared sample output, no when " +
         "it marks it as not sample output (Superstables' market data service, which returns live prices; no " +
         "does not verify that the data is real), and not said when the listing does not say (mock in --json: " +
-        "true, false or null). Chains are named as the index names them: base and solana are mainnets, and " +
-        "a mainnet listing is not payable here while mainnet is off. By default only listings pay can call are shown.",
+        "true, false or null). Chains are named as the index names them: base and solana are mainnets. " +
+        "By default only listings pay can call are shown.",
       "Next, per listing: the commands for each way this client could pay it, pay first. pay: " +
         "`superstables quote`, then `superstables pay <quote-id>`. A budget on evm: `superstables budget " +
         "preflight` (signs nothing; prints the price and payTo), then `superstables budget buy --max <ceiling> " +
@@ -693,7 +693,7 @@ explain(
     who: "the agent or the owner.",
     examples: [
       "superstables quote --service x402-coin-api.vercel.app --param symbol=BTC",
-      "superstables quote 'https://www.superstables.com/api/demo/market?asset=ETH'",
+      "superstables quote --testnet 'https://www.superstables.com/api/demo/market?asset=ETH'",
     ],
     prints:
       "the quote id, price, network, the seller's other chains (also on), recipient, expiry, and each policy rule it " +
@@ -982,7 +982,7 @@ const seller = explain(
     ],
     money: "only `seller top-up`, and only for the payment the owner approves in their wallet.",
     who: "the seller (the owner of the seller account), in a terminal of their own.",
-    examples: ["superstables seller credit", "superstables seller top-up 25"],
+    examples: ["superstables seller credit", "superstables seller top-up 25 --testnet"],
     prints: "see each subcommand's --help.",
     exits: "0 done, 1 failed, 2 bad input, 3 refused, 4 paid but not credited, 5 unknown",
   },
@@ -1046,7 +1046,7 @@ explain(
     ],
     money: "yes, once, and only after the owner approves it in their own wallet: test USDC on Base Sepolia.",
     who: "the seller (the owner of the seller account).",
-    examples: ["superstables seller top-up 25", "superstables seller top-up 10.50 --json"],
+    examples: ["superstables seller top-up 25 --testnet", "superstables seller top-up 10.50 --testnet --json"],
     prints:
       "the top-up's id, amount, chain, status, the payment's outcome and transaction, and the next command. With " +
       "--json, one object: top_up {id, amount, status, pay_url}, quote_id, attempt_id, state, chain, chain_final, " +
@@ -1153,7 +1153,7 @@ program
   .command("budget")
   .description(
     "on-chain budgets (mainnet by default): the owner grants a budget once, then the agent buys alone. " +
-      "Start with `superstables budget setup --rail evm`; `superstables budget --help` lists its commands",
+      "Start with `superstables budget setup --rail evm --key-store os-keychain`; `superstables budget --help` lists its commands",
   )
   .helpOption(false)
   .allowUnknownOption()

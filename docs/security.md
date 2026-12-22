@@ -374,8 +374,8 @@ When the chain shows the payment can no longer happen, the attempt becomes `fail
   cancellation's log; the log must be in a block at or below the final block, and that height's
   block, read again, must have the log's block hash. A used nonce alone does not show a
   cancellation: after a reorganisation, the payment may have used it instead. A final block is the
-  one the RPC returns for the `finalized` tag; on SKALE Base Sepolia, whose blocks are final once
-  they are in the chain and whose RPC does not answer that tag, it is the latest block. If the RPC
+  one the RPC returns for the `finalized` tag; on SKALE Base and SKALE Base Sepolia, blocks are final on inclusion,
+  so the client uses the latest block. If the RPC
   does not return a final block, the attempt stays `uncertain`.
 - On Solana devnet: on an RPC whose genesis hash is devnet's, the finalized block height is past the
   blockhash's last valid height, and every one of the 151 finalized blocks the transaction could have
@@ -561,7 +561,7 @@ code running as your user can. Run that mode with a key that holds testnet funds
   them on the site instead.
   The page on `127.0.0.1` names the chain by its chain id (Solana: the cluster's genesis hash), the RPC hosts the command reads and where they come from (hosts only, never a path or key), its own address, whether you signed the agent address at setup, and the exact values your wallet will show. Right before an EVM page asks the wallet to send, it switches the wallet to the chain, reads the chain id again and puts it in the transaction. If the wallet switches account or chain after connecting, the page asks you to connect again.
   The agent key, in `~/.superstables/keys/budget/<rail>-agent.env` (mode 600) or, with
-  `setup --key-store os-keychain` on `evm` and `solana`, in the OS keychain with only its address in
+  `setup --key-store os-keychain` on EVM, Solana and Tempo, in the OS keychain with only its address in
   that file, signs purchases. A keychain does not protect the key from code running as you while the
   keychain is unlocked: it protects it from copies of the file and from backups.
   Setup and commands that sign with the agent key check the file before using it. If other users
@@ -635,7 +635,7 @@ undo an owner signature or a transaction already sent through setup on superstab
   sweeps nothing and answers unknown (exit 5). Its amounts are exact token units, never floating point.
 - **An owner action is final only at a final block.** A grant, revoke, gas transfer or recover revoke
   is reported `final: true` only once its block is final on that chain (the `finalized` tag on most
-  EVM chains, `latest` on Tempo Moderato and SKALE Base Sepolia, `finalized` commitment on Solana)
+  EVM chains, `latest` on Tempo, Tempo Moderato, SKALE Base and SKALE Base Sepolia, `finalized` commitment on Solana)
   and the endpoints agree the effect reads the same at a final block. Until then it is `landed`
   (exit 0, `final: false`): `revoke` says the allowance or delegate reads 0 but does not call the
   budget revoked, and `status` names the last owner action and whether it is final. A new grant
@@ -644,10 +644,10 @@ undo an owner signature or a transaction already sent through setup on superstab
   setup. A reused agent key with no owner on record links first: setup refuses
   the grant, sending nothing, and says to set up (link), then grant.
 - **Revoke ends the permission once it is confirmed on chain.** The owner approves it in their
-  wallet: `approve(agent, 0)` on `evm`, `revokeKey` on `tempo`, the SPL `Revoke` on `solana`. It
+  wallet: `approve(agent, 0)` on the configured EVM budget token, `revokeKey` on `tempo`, the SPL `Revoke` on `solana`. It
   works even if the agent key was stolen. It does not reverse confirmed payments or return funds
   already transferred. On `evm`, a purchase whose price was already pulled can still settle, and
-  `recover` returns the token it can (USDC; USDG on Robinhood Chain Testnet), leaving up to 2 USDC of gas on Arc Testnet. On `tempo`, it does
+  `recover` returns the configured budget token (USDG on Robinhood Chain and Robinhood Chain Testnet, USDC elsewhere), leaving up to 2 USDC for gas on Arc and Arc Testnet. On `tempo`, it does
   not close payment sessions the key opened elsewhere. An access key signs with the owner's account nonce, so while a stolen key keeps sending transactions the owner's wallet can refuse a revoke with "nonce too low"; the command answers unknown, and the owner reads `status` and retries the revoke. The key's limit still bounds what it can spend. `revoke` sends its transaction every time it
   is asked, even when the budget already reads empty or revoked: one RPC's read is not proof that
   nothing is live. On `solana` it sends nothing only when the owner has no USDC account, and on
@@ -832,7 +832,7 @@ with npm provenance, so nothing on the registry ties it to a commit: rebuilding 
 What the client can do today when a key or secret may have been seen by someone else. Where it
 says "not supported", there is no command for it yet; do not move key files by hand.
 
-- **Budget agent key, `tempo`.** Supported. `superstables budget setup --rail tempo --agent LABEL`,
+- **Budget agent key, `tempo`.** Supported. `superstables budget setup --rail tempo --key-store os-keychain --agent LABEL`,
   with a LABEL not used before (a used one reuses the key it already names), adds a new access
   key next to the old one; on a chain with approvals on superstables.com it also adds the new key there. The owner grants it
   with `superstables budget grant --rail tempo --agent LABEL --amount A`, then revokes the old key
@@ -862,16 +862,16 @@ says "not supported", there is no command for it yet; do not move key files by h
   different agent than the public file does, it refuses and names both. If another setup is still moving the key, it refuses and
   asks you to wait for that one to finish. Do not start a new agent because of it: the old one may still hold a live budget. A locked keychain makes `buy`, `grant`,
   `fund-agent`, `recover` and owner requests on chains approved on superstables.com refuse, because the agent key signs
-  them; the local `revoke` still works. `tempo` agent keys stay in files in this release.
+  them; the local `revoke` still works. Tempo requires `--key-store os-keychain`. On Tempo Moderato, use `--testnet` instead. Its keys stay in files.
 - **Budget agent key, `evm` and `solana`.** Supported: `superstables budget rotate --rail evm|solana`
   (`--plan` first shows what it would do and sends nothing). It runs where the agent key file is,
   in the owner's terminal, and goes in this order:
   1. The old address is retired first, in `keys/budget/retired.json`. From then on this machine
      never grants, funds, sets up or buys with it again.
   2. On every chain where the old key is set up, the owner ends its authority in their wallet:
-     `approve(agent, 0)` on `evm` (a price already pulled can still settle, and `rotate` waits for
+     `approve(agent, 0)` on the configured EVM budget token (a price already pulled can still settle, and `rotate` waits for
      it), the SPL `Revoke` on `solana`. Open purchases are settled or returned. The old key's funds
-     go back to the owner: USDC above the gas reserve on `evm`, USDC and SOL on `solana`.
+     go back to the owner: the budget token above the gas reserve on `evm`, USDC and SOL on `solana`.
   3. Only then is the old key file moved to `keys/budget/retired/`, and a new key is created and
      connected on the same chains, with the same owner. Run `grant` for it as for any new agent.
 
@@ -884,13 +884,13 @@ says "not supported", there is no command for it yet; do not move key files by h
   public files as they are. It stops this client from arming the old key again. What stops a stolen
   key is the owner's revoke on chain, which `rotate` makes before it moves the key. A plain revoke, without `rotate`,
   does not retire the key: the owner can grant it again. `superstables budget recover --rail evm
-  [--chain C]` (`--chain` defaults to Base, or to Base Sepolia with `--testnet`) alone returns USDC the agent key still holds to
+  [--chain C]` (`--chain` defaults to Base, or to Base Sepolia with `--testnet`) alone returns the budget tokens the agent key still holds to
   the owner. It needs gas in the agent key (the owner sends some first if it is short), and on a
-  chain where USDC pays for gas (Arc Testnet) it leaves the agent's gas reserve.
+  chain where USDC pays for gas (Arc and Arc Testnet) it leaves the agent's gas reserve.
 - **Owner key.** It stays in the owner's wallet, which the client does not manage. `setup
   --new-owner` changes the owner recorded for a budget; it moves no funds, and it refuses while a
-  budget is live (revoke first) or, on `evm`, while the agent key holds USDC (run `recover`
-  first). On Arc Testnet, USDC up to the agent's gas reserve does not count, because `recover`
+  budget is live (revoke first) or, on `evm`, while the agent key holds budget tokens (run `recover`
+  first). On Arc and Arc Testnet, USDC up to the agent's gas reserve does not count, because `recover`
   leaves it there.
 - **Local wallet key.** Stop the wallet, run `superstables wallet init --force` (it asks for a
   passphrase for the new key), and start the wallet again: a running wallet keeps signing with the key it loaded. The old key file is
@@ -929,8 +929,9 @@ passes one chain gate first. A chain whose table entry is not marked as a testne
   `solana` (`--chain solana`). On `tempo` the mainnet agent keys have their own key file, which names the OS keychain and
   holds no key; `setup --key-store os-keychain` creates each key in the keychain before it writes the file.
 
-`buy-once` pays on Base, Arc and Robinhood Chain by default while mainnet is not paused, when superstables.com
-lists a service there. The owner signs on superstables.com and this client signs nothing, so the agent key and verdict RPC
+The CLI supports `budget buy-once` on Base, Arc and Robinhood Chain.
+On superstables.com, HTTP and MCP also support Tempo and SKALE Base, both in USDC.e.
+The owner signs on superstables.com and this client signs nothing, so the agent key and verdict RPC
 checks above do not apply to it. A mainnet purchase read in a testnet-only run keeps its chain: it is reported paid only
 when this client reads the payment on that chain, and it is never read as a testnet purchase.
 

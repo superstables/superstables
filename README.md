@@ -5,7 +5,7 @@
 Superstables lets coding agents find paid services, check prices and pay for what they need.
 With Budgets, you approve an amount in your wallet and the agent can spend within it. Single purchase lets you approve each purchase, both available on superstables.com or on your machine.
 
-**Mainnet by default.** `--testnet` (or `SUPERSTABLES_TESTNET=1`) uses the testnets and test tokens instead.
+`--testnet` (or `SUPERSTABLES_TESTNET=1`) uses testnets and test tokens.
 
 ## Choose an install
 
@@ -20,7 +20,7 @@ With Budgets, you approve an amount in your wallet and the agent can spend withi
 
 You need Node 22+, Linux or macOS, or WSL on Windows, and an agent that can run commands.
 In a chat app (Claude, ChatGPT or Grok Bot), the plugin and the connector need none of these, but they can't set up or spend a budget.
-Payments also need a compatible wallet and test funds, as described in the guides below.
+Payments also need a compatible wallet and funds, as described in the guides below.
 
 ### The plugin
 
@@ -87,7 +87,7 @@ superstables seller credit
 ```
 
 A seller account at superstables.com keeps prepaid credit, and the fees of referred sales come out
-of it. `superstables seller credit` shows the balance and recent top-ups; `superstables seller top-up 25`
+of it. `superstables seller credit` shows the balance and recent top-ups; `superstables seller top-up 25 --testnet`
 adds to it with test USDC on Base Sepolia, paid like any other purchase. The seller API key comes
 from `SUPERSTABLES_SELLER_API_KEY` and is never printed. See
 [Seller referrals](docs/seller-referrals.md#credit-and-top-ups).

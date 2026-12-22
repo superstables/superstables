@@ -6,7 +6,7 @@ Use this when the agent should buy without asking each time. The owner grants a 
 their own wallet. The agent then buys on its own, purchase by purchase, until the budget is spent
 or the owner revokes it. The chain enforces the allowance; no Superstables server authorizes purchases. To approve each payment instead, see [Single purchase](buy-once.md).
 
-**Mainnet by default.** This page uses `--testnet` and the `evm` rail, where the budget is a
+This page uses `--testnet` and the `evm` rail, where the budget is a
 USDC allowance, on Arc Testnet. Leave out `--chain arc-testnet` to use Base Sepolia, the testnet default; buying there
 needs a seller that takes payment on Base Sepolia.
 The same rail also runs on Base, Arc, Arbitrum One, Polygon, SKALE Base, Ethereum and Robinhood Chain (USDG), and their testnets.

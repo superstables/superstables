@@ -77,8 +77,8 @@ Commands:
   budget [args...]               on-chain budgets (mainnet by default): the
                                  owner grants a budget once, then the agent buys
                                  alone. Start with `superstables budget setup
-                                 --rail evm`; `superstables budget --help` lists
-                                 its commands
+                                 --rail evm --key-store os-keychain`;
+                                 `superstables budget --help` lists its commands
   doctor [options]               check everything pay needs, one line at a time
   policy                         the spend policy this client and the wallet
                                  both apply to pay
@@ -120,11 +120,11 @@ Start here, Single purchase on superstables.com:
 
 Seller credit (a seller account on superstables.com):
   superstables seller credit                          the prepaid credit referral fees come out of
-  superstables seller top-up <amount>                 add to it with test USDC on Base Sepolia (--testnet)
+  superstables seller top-up <amount> --testnet       add to it with test USDC on Base Sepolia
   The seller API key comes from SUPERSTABLES_SELLER_API_KEY and goes only to the Superstables
   origin, never into this output. A top-up is paid like any purchase: the owner approves it.
 
-Start here, budget: superstables budget setup --rail evm
+Start here, budget: superstables budget setup --rail evm --key-store os-keychain
   `superstables setup` is for pay only. Budgets are a separate tool; each subcommand takes --help.
   An owner command prints an approval link: an agent may start it and hand it to the owner,
   but only the owner approves, in their own wallet. Typical evm order: setup, fund-agent, doctor,
@@ -224,7 +224,7 @@ Options:
 
 Safe to run again: it never overwrites the policy or a key. With --wallet local it also creates this
 machine's wallet key. This is the setup for `pay`; budgets start with `superstables budget setup
---rail evm`.
+--rail evm --key-store os-keychain`.
 
 Moves money: no.
 Run by: the owner, once per machine.
@@ -434,8 +434,8 @@ request parameters known); budget names the `superstables budget` rail and chain
 simulated is yes when the listing marks the output as prepared sample output, no when it marks it as
 not sample output (Superstables' market data service, which returns live prices; no does not verify
 that the data is real), and not said when the listing does not say (mock in --json: true, false or
-null). Chains are named as the index names them: base and solana are mainnets, and a mainnet listing
-is not payable here while mainnet is off. By default only listings pay can call are shown.
+null). Chains are named as the index names them: base and solana are mainnets. By default only
+listings pay can call are shown.
 
 Next, per listing: the commands for each way this client could pay it, pay first. pay: `superstables
 quote`, then `superstables pay <quote-id>`. A budget on evm: `superstables budget preflight` (signs
@@ -496,7 +496,7 @@ Moves money: no. Nothing is signed or sent; the seller is asked for its price wi
 Run by: the agent or the owner.
 Example:
   $ superstables quote --service x402-coin-api.vercel.app --param symbol=BTC
-  $ superstables quote 'https://www.superstables.com/api/demo/market?asset=ETH'
+  $ superstables quote --testnet 'https://www.superstables.com/api/demo/market?asset=ETH'
 Prints: the quote id, price, network, the seller's other chains (also on), recipient, expiry, and
   each policy rule it was checked against. With --json: the quote record, with policy.checks [{rule,
   ok, detail}], otherChains and next.
@@ -697,7 +697,7 @@ Moves money: only `seller top-up`, and only for the payment the owner approves i
 Run by: the seller (the owner of the seller account), in a terminal of their own.
 Example:
   $ superstables seller credit
-  $ superstables seller top-up 25
+  $ superstables seller top-up 25 --testnet
 Prints: see each subcommand's --help.
 Exit codes: 0 done, 1 failed, 2 bad input, 3 refused, 4 paid but not credited, 5 unknown (the full
   table: superstables --help)
@@ -754,8 +754,8 @@ Moves money: yes, once, and only after the owner approves it in their own wallet
   Sepolia.
 Run by: the seller (the owner of the seller account).
 Example:
-  $ superstables seller top-up 25
-  $ superstables seller top-up 10.50 --json
+  $ superstables seller top-up 25 --testnet
+  $ superstables seller top-up 10.50 --testnet --json
 Prints: the top-up's id, amount, chain, status, the payment's outcome and transaction, and the next
   command. With --json, one object: top_up {id, amount, status, pay_url}, quote_id, attempt_id,
   state, chain, chain_final, message, next, exit_code.

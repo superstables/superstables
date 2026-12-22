@@ -22,9 +22,7 @@ There are two ways:
   machine, with no account. See
   [Single purchase on your machine](#approve-each-payment-on-this-computer-pay).
 
-**Mainnet by default.** While mainnet is not paused, `buy-once` pays on Base, Arc and Robinhood Chain when
-superstables.com lists a service there; the testnets need `--testnet`. On testnets the tokens are test USDC, USDG on Robinhood Chain Testnet, or pathUSD on
-Tempo Moderato. Use the [client install instructions](install.md). A command-capable agent initiates
+Use the [client install instructions](install.md). A command-capable agent initiates
 purchases using the skill or CLI, then shows the owner the exact approval link and terms. For
 requests on superstables.com, the owner approves and checks activity on the site; linked budget agents are
 managed there too. Local approvals use the local browser and [client records](records.md),
@@ -38,8 +36,9 @@ secondary route; browsing alone cannot create a purchase.
 
 With `superstables budget buy-once`, the owner approves one purchase on superstables.com, in their
 own wallet, from a device where they are signed in and have a compatible wallet. It needs no
-`setup` command, budget or agent key. It pays on the chain the service's listing names, for the
-services the site lists: Base or Arc (USDC) or Robinhood Chain (USDG). With `--testnet`: Base Sepolia, Arc Testnet
+`setup` command, budget or agent key. The listing sets the chain. The CLI supports Base and Arc (USDC) and Robinhood Chain (USDG).
+On superstables.com, HTTP and MCP also support Tempo and SKALE Base, both in USDC.e.
+With `--testnet`, the CLI supports Base Sepolia, Arc Testnet
 or Solana devnet (test USDC), Robinhood Chain Testnet (test USDG) or Tempo Moderato (test pathUSD). It needs a superstables.com account, which you create by
 signing in with an Ethereum or Solana wallet or an email address, or a compatible deployment the owner names with `--site` or
 `SUPERSTABLES_SITE`; a site other than www.superstables.com also needs the owner to allow it with
@@ -47,11 +46,12 @@ signing in with an Ethereum or Solana wallet or an email address, or a compatibl
 The installed CLI runs on your own machine, but the site coordinates this single purchase after
 the owner approves. This differs from a budget, whose client pays sellers directly. The owner pays from a
 wallet linked to their account: an Ethereum wallet on EVM chains and Tempo, or a Solana wallet on Solana devnet.
+For EIP-3009 payments on EVM chains, use a regular key (an externally owned account, or EOA). This flow does not support Safe or other smart wallets.
 That wallet must be available on the owner's device to sign. An account admin links wallets on the account page. Signing in does not approve a purchase. The
 [owner guide](https://www.superstables.com/docs/owner) covers the link/code handoff, sign-in
 and account checkpoints.
 
-On superstables.com, the owner approves each purchase's exact amount and recipient. New accounts have no per-payment or per-day limits. Where owner controls are shown, the account's owner can set either limit up to 1,000 or leave it unset. Limits count USDC, USDG and pathUSD token units together across chains; the daily limit uses UTC.
+On superstables.com, the owner approves each purchase's exact amount and recipient. New accounts have no per-payment or per-day limits. Where owner controls are shown, the account's owner can set either limit up to 1,000 or leave it unset. Limits count token units together across chains. The daily limit uses UTC.
 
 A purchase is reported paid only once the command has read the payment on chain, and only for the payment
 the site first showed for it. To list the
@@ -108,8 +108,8 @@ The client pins each chain's token, and on the EVM chains the token's signing do
 offers no payment option the client supports, or asks for a chain of the other kind than the run uses (`--testnet` or not), it is refused before the
 owner is asked. Local `pay` needs no account and no site.
 
-On Tempo Moderato the money moves when the wallet sends the transfer, before the seller is called.
-The page switches the wallet to Tempo Moderato and checks that it is there, and the client records
+On both Tempo chains the money moves when the wallet sends the transfer, before the seller is called.
+The page switches the wallet to the selected Tempo chain and checks that it is there, and the client records
 that the wallet was asked before it asks. It then reads the owner's transaction on chain, and only
 then calls the seller. Once the wallet has been asked to send, an attempt that ends without a
 transaction report is `uncertain`, never unpaid. That includes a rejection the page reports from
@@ -125,16 +125,15 @@ per approval.
 - The client, installed and set up: [Install the client](install.md). Commands below use the
   installed `superstables` command.
 - A browser wallet for the owner on the machine that runs the client: MetaMask (or another EVM
-  wallet) for the EVM chains and Tempo Moderato, a Solana wallet such as Phantom for Solana devnet.
+  wallet) for EVM and both Tempo chains, or a Solana wallet such as Phantom for Solana and Solana devnet.
   `--wallet local` signs on the EVM chains only.
-- Test tokens in that wallet on the seller's chain, at least the price. Test USDC: on SKALE Base
-  Sepolia, Base Sepolia test USDC bridged over the SKALE bridge; on the other USDC chains, free at
-  <https://faucet.circle.com> (select the payment's chain). No gas is needed, because the
-  facilitator that settles the payment pays it. On Tempo Moderato, test pathUSD from
+- Keep at least the price in the seller's token on that chain. Use USDC on Solana, bridged USDC.e on SKALE Base,
+  USDG on Robinhood Chain and USDC on other EVM chains. On Tempo, hold enough OUSD for the price and the network fee.
+- On SKALE Base Sepolia, bridge test USDC from Base Sepolia over the SKALE bridge. On other USDC testnets, get it at
+  <https://faucet.circle.com> (select the payment's chain). The facilitator pays gas. Get test USDG for Robinhood Chain Testnet at <https://faucet.paxos.com>.
+  On Tempo Moderato, get test pathUSD from
   <https://docs.tempo.xyz/quickstart/faucet>, a little more than the price, because the wallet pays
   the network fee.
-- On a mainnet there is no faucet: the wallet needs the
-  real token on that chain, at least the price.
 
 ### 1. Find a service (agent)
 
@@ -179,7 +178,7 @@ superstables quote --testnet --service superstables-demo-market-data --param ass
     ok       kill_switch  off
     ok       deny         empty
     ok       allow        empty: any host
-    ok       stablecoins  USDC is in [USDC, pathUSD, USDG]
+    ok       stablecoins  USDC is in [USDC, pathUSD, USDG, OUSD]
     ok       caps.per_call 0.01 USDC, at most 0.05 USDC
     ok       caps.per_day 0 USDC paid today (UTC) + this 0.01 = 0.01, at most 1 USDC
 
