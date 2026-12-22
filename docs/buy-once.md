@@ -15,12 +15,11 @@ without an approval each time, see [Budget](budget.md).
 
 There are two ways:
 
-- **Single purchase on superstables.com** (`superstables budget buy-once`): the owner approves on superstables.com,
-  on Base Sepolia, Arc Testnet, Robinhood Chain Testnet, Tempo Moderato or Solana devnet. Choose this when the owner's
+- **Single purchase on superstables.com** (`superstables budget buy-once`): the owner approves on superstables.com.
+  Choose this when the owner's
   wallet is on another device. See [Single purchase on superstables.com](#hosted-buy-once-superstables-budget-buy-once).
 - **Single purchase on your machine** (`pay`): the owner approves on a page on this
-  machine, with no account, on Base Sepolia, Arc Testnet, Arbitrum Sepolia, Polygon Amoy, SKALE
-  Base Sepolia, Ethereum Sepolia, Robinhood Chain Testnet, Tempo Moderato or Solana devnet. See
+  machine, with no account. See
   [Single purchase on your machine](#approve-each-payment-on-this-computer-pay).
 
 **Mainnet by default.** While mainnet is not paused, `buy-once` pays on Base, Arc and Robinhood Chain when
@@ -40,8 +39,8 @@ secondary route; browsing alone cannot create a purchase.
 With `superstables budget buy-once`, the owner approves one purchase on superstables.com, in their
 own wallet, from a device where they are signed in and have a compatible wallet. It needs no
 `setup` command, budget or agent key. It pays on the chain the service's listing names, for the
-services the site lists: Base Sepolia (test USDC), Arc Testnet (test USDC), Robinhood Chain Testnet
-(test USDG), Tempo Moderato (test pathUSD) or Solana devnet (test USDC). It needs a superstables.com account, which you create by
+services the site lists: Base or Arc (USDC) or Robinhood Chain (USDG). With `--testnet`: Base Sepolia, Arc Testnet
+or Solana devnet (test USDC), Robinhood Chain Testnet (test USDG) or Tempo Moderato (test pathUSD). It needs a superstables.com account, which you create by
 signing in with an Ethereum or Solana wallet or an email address, or a compatible deployment the owner names with `--site` or
 `SUPERSTABLES_SITE`; a site other than www.superstables.com also needs the owner to allow it with
 `superstables owner settings` (see [budget/CLI.md](../budget/CLI.md#hosted-approvals-what-a-compatible-site-must-do)).
@@ -59,11 +58,11 @@ the site first showed for it. To list the
 services and buy one:
 
 ```bash
-superstables budget find --once
-superstables budget buy-once --service superstables-demo-market-data --param asset=BTC --max 0.01
+superstables budget find --once --testnet --chain base-sepolia
+superstables budget buy-once --testnet --service superstables-demo-market-data --param asset=BTC --max 0.01
 ```
 
-`--max` is the most you accept, in the service's token (USDC, USDG on Robinhood Chain Testnet, or pathUSD on Tempo): a service that costs more is refused before anything is
+`--max` is the most you accept, in the service's token (USDC, USDG on Robinhood Chain and its testnet, or pathUSD on Tempo Moderato): a service that costs more is refused before anything is
 created. The command prints an `APPROVE` line with the approval link and a match code. Run by an agent (stdout is not
 a terminal), or with `--detach`, it then returns with `state: "waiting_owner"` and an approval `id`; in
 a terminal it waits for the purchase to end. Send the `RESULT`'s `message_for_owner` word for word (you may add one short line before it; it has the approval link, the
@@ -73,7 +72,7 @@ first time (a message, no fee), picks the same code on the page and approves the
 wallet. When they say they have, run:
 
 ```bash
-superstables budget wait --id <id> --shown
+superstables budget wait --testnet --id <id> --shown
 ```
 
 `--shown` says you wrote the approval link in a reply; without it, `wait` refuses. While the owner has not
@@ -100,10 +99,10 @@ Single purchase requests made on superstables.com appear in the [site account](h
 
 | Chains | Protocol and token | What the owner's wallet does |
 | --- | --- | --- |
-| Base Sepolia, Arc Testnet, Arbitrum Sepolia, Polygon Amoy, SKALE Base Sepolia, Ethereum Sepolia | x402 `exact`, test USDC | Signs one EIP-3009 authorization over that chain's USDC. The seller's facilitator submits it and pays the gas |
-| Robinhood Chain Testnet | x402 `exact`, test USDG | Signs one EIP-3009 authorization over USDG (`Global Dollar`, version 1). The seller, or its facilitator, submits it and pays the gas |
-| Tempo Moderato | MPP `tempo.charge`, test pathUSD | Sends one pathUSD transfer, with a memo tied to the seller's request, and pays its network fee |
-| Solana devnet | x402 `exact`, test USDC | Signs one token transfer whose fee the seller's facilitator pays; the facilitator sends it |
+| Base, Arc, Arbitrum One, Polygon, SKALE Base, Ethereum, and their testnets | x402 `exact`, USDC | Signs one EIP-3009 authorization over that chain's USDC. The seller's facilitator submits it and pays the gas |
+| Robinhood Chain and its testnet | x402 `exact`, USDG | Signs one EIP-3009 authorization over USDG (`Global Dollar`, version 1). The seller, or its facilitator, submits it and pays the gas |
+| Tempo, Tempo Moderato | MPP `tempo.charge`, OUSD on Tempo, pathUSD on Moderato | Sends one transfer, with a memo tied to the seller's request, and pays its network fee |
+| Solana, Solana devnet | x402 `exact`, USDC | Signs one token transfer whose fee the seller's facilitator pays; the facilitator sends it |
 
 The client pins each chain's token, and on the EVM chains the token's signing domain. If the seller
 offers no payment option the client supports, or asks for a chain of the other kind than the run uses (`--testnet` or not), it is refused before the
@@ -144,7 +143,7 @@ request, and a payment approved with the local wallet. Use the quote id, attempt
 link from your own run.
 
 ```bash
-superstables find "btc price"
+superstables find --testnet "btc price"
 ```
 
 ```
@@ -165,7 +164,7 @@ this client cannot pay the listing.
 ### 2. Price it without paying (agent)
 
 ```bash
-superstables quote --service superstables-demo-market-data --param asset=BTC
+superstables quote --testnet --service superstables-demo-market-data --param asset=BTC
 ```
 
 ```
@@ -196,7 +195,7 @@ If your shell tool cannot show output while a command runs, use the detached com
 [From an agent](#from-an-agent) instead of the one below.
 
 ```bash
-superstables pay b54cdbae-339a-4c84-965c-2d146ee5a945
+superstables pay --testnet b54cdbae-339a-4c84-965c-2d146ee5a945
 ```
 
 ```
@@ -235,7 +234,7 @@ and the service's response:
   submitting
   settled
 
-Paid 0.01 USDC on Base Sepolia (testnet) (transaction 0x12e62de0d1c67278c2a181a04df63a883671d648eeecf4be60e4e368c7def0e6). The payment landed, but is not final on chain yet; `superstables status <attempt-id>` checks again. The service answered HTTP 200.
+Paid 0.01 USDC on Base Sepolia (testnet) (transaction 0x12e62de0d1c67278c2a181a04df63a883671d648eeecf4be60e4e368c7def0e6). The payment landed, but is not final on chain yet; `superstables status --testnet <attempt-id>` checks again. The service answered HTTP 200.
 
   receipt         b65773de-a08b-4c91-b5c9-0729b4675a3a
   paid            0.01 USDC
@@ -256,7 +255,7 @@ It exits 0. Later, `status` shows the same for one attempt, and `receipts` lists
 from this machine:
 
 ```bash
-superstables status b65773de-a08b-4c91-b5c9-0729b4675a3a
+superstables status --testnet b65773de-a08b-4c91-b5c9-0729b4675a3a
 superstables receipts --limit 5
 ```
 
@@ -282,7 +281,7 @@ An agent's shell tool often shows output only when a command ends, and stops lon
 must keep running until the owner decides, so start it detached and read the approval link from its log:
 
 ```bash
-nohup superstables pay <quote-id> --json > pay.json 2> pay.log < /dev/null &
+nohup superstables pay --testnet <quote-id> --json > pay.json 2> pay.log < /dev/null &
 ```
 
 Read `pay.log` for the attempt id (its first line) and the approval link. It is the only place the
@@ -292,7 +291,7 @@ file where only you can read it (`umask 077` before starting) and delete it when
 as printed, with the price and the recipient, in a reply to the owner, and end your turn there:
 some agent hosts show the owner nothing of a turn until it ends, and `pay` keeps the page open in
 the background. When the owner says they have approved or rejected it, run
-`superstables status <attempt-id> --json` and follow the outcomes table above; if `final` is
+`superstables status --testnet <attempt-id> --json` and follow the outcomes table above; if `final` is
 still `false`, say so in one line and end your turn again. `pay.json` holds the same result once
 `pay` ends. Do not use a short `--wait`:
 it ends the attempt as `abandoned` before the owner can act.
