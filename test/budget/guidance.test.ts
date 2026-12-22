@@ -291,7 +291,7 @@ describe("help", () => {
   it("budget --help lists the steps on this computer before --hosted, and --hosted says it needs an account", async () => {
     const r = await budget(["--help"]);
     const local = r.stdout.indexOf("superstables budget setup --rail evm ");
-    const hosted = r.stdout.indexOf("setup --rail evm --hosted");
+    const hosted = r.stdout.indexOf("setup --rail evm --key-store os-keychain --hosted");
     expect(local).toBeGreaterThan(-1);
     expect(hosted).toBeGreaterThan(local);
     expect(r.stdout.slice(0, hosted)).toContain("no account needed");
