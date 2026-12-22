@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.8] - Updated client guides and CLI help
+
 - Clarified mainnet key storage, Tempo payments and Robinhood Chain settlement in the guides. The uninstall instructions now warn about funds on all chains.
 
 - Corrected CLI examples for budget setup and testnet purchases. The guides now distinguish the chains and tokens available through the CLI and through HTTP and MCP on superstables.com.
@@ -461,7 +463,8 @@ extension and how to confirm which build is running.
 - With `--wallet local` the key is a file on the machine, readable by any process running as the
   owner. That mode exists for a machine with no browser.
 
-[Unreleased]: https://github.com/superstables/superstables/compare/v1.4.7...HEAD
+[Unreleased]: https://github.com/superstables/superstables/compare/v1.4.8...HEAD
+[1.4.8]: https://github.com/superstables/superstables/compare/v1.4.7...v1.4.8
 [1.4.7]: https://github.com/superstables/superstables/compare/v1.4.6...v1.4.7
 [1.4.6]: https://github.com/superstables/superstables/compare/v1.4.5...v1.4.6
 [1.4.5]: https://github.com/superstables/superstables/compare/v1.4.4...v1.4.5
