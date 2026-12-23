@@ -14,6 +14,10 @@
 # npmjs.com (Staged Packages), and npm checks nothing else at approval. Configure the npm trusted
 # publisher for this file with `npm stage publish` only, so this job can never put a version live.
 #
+# With `probe` it only asks npm for the credential, the way the stage step does, and stops: nothing is packed or
+# staged. `superstables-release ship` runs that before anything is public, because npm checks the trusted publisher
+# only when it is used, and a new one that has not published within 2 days expires.
+#
 # It runs on a GitHub-hosted runner (npm accepts OIDC only from cloud runners, and public repos never
 # use the self-hosted runner), and only in the public repo superstables/superstables, whose URL
 # package.json names as "repository" (npm requires an exact match). In the private repo it is skipped.
@@ -24,10 +28,14 @@ on:
     inputs:
       tag:
         description: Release tag to stage, for example v1.1.3
-        required: true
+        required: false
       integrity:
         description: npm integrity (sha512-...) of the tarball to stage; on the normal path, the one the private name check passed
-        required: true
+        required: false
+      probe:
+        description: Only check that npm accepts this workflow as the package's trusted publisher; stage nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +56,30 @@ jobs:
       TAG: ${{ inputs.tag }}
       EXPECTED_INTEGRITY: ${{ inputs.integrity }}
     steps:
+      # npm's own CLI hides a refused exchange and then fails with E401 on setup-node's placeholder token, so ask first and
+      # say what npm answered. The credential is discarded; the stage step gets its own.
+      - name: Check npm accepts this workflow
+        run: |
+          ID_TOKEN=$(curl -sS --retry 2 --max-time 30 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -r '.value // empty') || ID_TOKEN=""
+          [[ -n "$ID_TOKEN" ]] || { echo "::error::GitHub gave this job no OIDC token; it needs id-token: write"; exit 1; }
+          echo "::add-mask::$ID_TOKEN"
+          ANSWER=$(curl -sS --max-time 30 -X POST -H "Authorization: Bearer $ID_TOKEN" \
+            "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@superstables%2fclient") || ANSWER='{}'
+          NPM_CREDENTIAL=$(jq -r '.token // empty' <<<"$ANSWER" 2>/dev/null) || NPM_CREDENTIAL=""
+          if [[ -z "$NPM_CREDENTIAL" ]]; then
+            MESSAGE=$(jq -r '.message // "no message"' <<<"$ANSWER" 2>/dev/null | head -n 1) || MESSAGE="an unreadable answer"
+            echo "::error::npm refused this workflow as a trusted publisher of @superstables/client: ${MESSAGE:-no message}"
+            echo "On npmjs.com, the package's Settings, Trusted Publisher must name exactly: organization superstables,"
+            echo "repository superstables, workflow npm-stage.yml, no environment. An entry that did not publish within"
+            echo "2 days of being made has expired: delete it and add it again."
+            exit 1
+          fi
+          echo "::add-mask::$NPM_CREDENTIAL"
+          echo "npm accepts this workflow as a trusted publisher of @superstables/client."
+
       - name: Check the tag
+        if: ${{ !inputs.probe }}
         run: |
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]] \
             || { echo "::error::the tag input is not a release tag (v<major>.<minor>.<patch>)"; exit 1; }
@@ -56,20 +87,24 @@ jobs:
             || { echo "::error::the integrity input is not an npm sha512 integrity"; exit 1; }
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: ${{ !inputs.probe }}
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: ${{ !inputs.probe }}
         with:
           node-version: 22 # the release desk's major; a v1.1.2 pack this way matched npm's published integrity
           registry-url: https://registry.npmjs.org
 
       # Staged publishing needs npm 11.15.0 or later; trusted publishing needs 11.5.1 and Node 22.14.
       - name: Install npm 11.21.1
+        if: ${{ !inputs.probe }}
         run: npm install -g npm@11.21.1 && npm --version
 
       - name: Check the version matches the tag
+        if: ${{ !inputs.probe }}
         run: |
           VERSION=$(node -p 'require("./package.json").version')
           [[ "v$VERSION" == "$TAG" ]] || { echo "::error::package.json says $VERSION, tag is $TAG"; exit 1; }
@@ -85,6 +120,7 @@ jobs:
       # tag's commit, with that commit named, so the tarball matches a local pack of the same tag byte for
       # byte (scripts/repro-check.mjs checks two such builds are identical).
       - name: Pack in a git archive export
+        if: ${{ !inputs.probe }}
         run: |
           COMMIT=$(git rev-parse --short=10 HEAD)
           EXPORT="$RUNNER_TEMP/export"
@@ -108,6 +144,7 @@ jobs:
             || { echo "::error::this build's integrity $INTEGRITY differs from the given $EXPECTED_INTEGRITY; nothing is staged"; exit 1; }
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !inputs.probe }}
         with:
           name: npm-tarball-${{ env.VERSION }}
           path: ${{ env.TARBALL }}
@@ -115,6 +152,7 @@ jobs:
           retention-days: 30
 
       - name: Stage on npm (an owner approves it with 2FA)
+        if: ${{ !inputs.probe }}
         run: |
           npm stage publish "$TARBALL" --tag "$NPM_TAG"
           echo "Staged with dist-tag $NPM_TAG. An owner approves it on npmjs.com (Staged Packages) with 2FA." >> "$GITHUB_STEP_SUMMARY"
