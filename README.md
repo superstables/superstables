@@ -51,9 +51,9 @@ Start a new session and ask for the service you need. If your agent asks you to 
 
 ### Or the connector
 
-An app that takes connectors can add `https://mcp.superstables.com` on its own, without the plugin. It can find services, request a purchase you approve on superstables.com, list or cancel the purchase requests it made, read or follow a budget, get the link to revoke one, and remove an agent that has no spending permission. The chat shows each approval link with a line naming the account's wallets by their last four characters. If that is not your account, don't approve. Budget set-up, grants, buying under a budget and `pay` need the CLI, which a chat app without a terminal can't run. Step-by-step instructions for Claude, ChatGPT and Grok Bot are at [superstables.com/docs/chat-apps](https://www.superstables.com/docs/chat-apps).
+In Claude, ChatGPT or Grok Bot, add `https://mcp.superstables.com` without the plugin. The connector can find services, request a single purchase you approve on superstables.com, and list or cancel requests it made. It can also read or follow a budget, get a link to revoke it and remove an agent with no spending permission. Setting up, funding, granting or spending a budget and running `pay` require the CLI.
 
-**Grok Bot.** Grok Bot connects through the connector `https://mcp.superstables.com`, with no plugin. In the desktop app, ask the bot in chat to add a remote MCP server with that URL, then sign in. It can find services, request single purchases that you approve on superstables.com, read your budgets and give you the link to revoke one. It declines budget set-up, grants, funding, buying under a budget and `pay`. The sign-in page should name the app Grok Bot. If it names another app, stop and don't approve. In our testing on testnet, the Grok Bot desktop app signed in, found services and completed single purchases on Base Sepolia. Other chains, reading an existing budget and phone use are not tested yet.
+Check the app name at sign-in (Grok Bot if you use Grok Bot) and the last four characters of your account's wallet addresses beside each approval link. If either check fails, stop. See the [chat-app setup guide](https://www.superstables.com/docs/chat-apps).
 
 ### Or the skill zip
 

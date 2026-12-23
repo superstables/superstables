@@ -311,22 +311,35 @@ superstables budget wait --testnet --id <id> --shown
 300); once the approval is final, it prints the owner command's own result. If it still says
 `waiting_owner`, say so in one line and end the turn again.
 
-If the approval link expires before the wallet is asked to send, the command ends `refused_precheck`
-(exit 3) with nothing sent: run it again for a new one. If the wallet was already asked, the outcome can be
+If the approval link expires before any step could have sent a transaction, the command ends `refused_precheck`
+(exit 3) with nothing sent. Request a new link only if the owner asks. If the wallet was already asked, the outcome can be
 unknown (exit 5): check the wallet's activity and
 `superstables budget status --rail evm --testnet --chain arc-testnet` before trying again. Run one owner
 command at a time per rail and chain.
 
 ## Exit codes
 
+Read `final` for command completion and `chain_final` for chain finality. A paid purchase can have
+`final: true` and `chain_final: false` while it awaits finality. Check again with `reconcile` or
+`wait`. A matching payment has `chain_final: true` once final. `null` means no current matching
+inclusion is established. Check `paid` and `delivered` separately.
+
 | Exit | Meaning | What to do |
 | --- | --- | --- |
-| 0 | Done, or `waiting_owner` with `final: false` | On `waiting_owner`, write the approval link in a reply and end your turn; run `wait --id <id> --shown` when the owner says they have approved |
-| 1 | Failed, including a refusal by the chain. Once an owner command's wallet was asked or it began to send, only a failure the chain proves, named in `proof` | Read `reason` and `next`; do not retry blindly |
-| 2 | Bad input. Nothing was done | Fix the command; read its `--help` |
-| 3 | Refused: no budget, over `--max`, the owner rejected it, the approval link expired. A refused new purchase signs nothing; a repeated `--op` may be a purchase already paid, so check `paid` and `tx` | Read `reason`, `tx` and `next`; tell the owner. Do not raise `--max` |
-| 4 | Paid, the seller did not deliver | Do not pay again; report the `tx` |
-| 5 | Outcome unknown, including an owner transaction that confirmed but differs from the plan, an owner command that may have sent and has no proof of how it ended, and a `buy` whose `--op` is still unresolved or held by another process | For a purchase, `superstables budget reconcile --rail R --chain C --op ID` with that purchase's own ID, rail and chain, adding `--testnet` if it was on a testnet; never buy it again under a new id. For an owner command, `status` and the wallet's activity |
+| 0 | Success or still pending | For `waiting_owner` (`final: false`), send `message_for_owner` verbatim and end your turn. Run `wait --id ID --shown` when the owner says they approved. For `landed` or a landed setup step (`final: false`), follow `next` to check finality before continuing. |
+| 1 | Failed. After an owner transaction may have been sent, failure requires chain `proof` that it changed nothing (`reverted` or `blockhash_expired`). | Read `reason` and `next`. A missing budget gives exit 1 for `status` and 3 for `buy`. |
+| 2 | Bad input | Fix the command. A `wait` without `--shown` says nothing about payment. |
+| 3 | Refused. A new purchase failed a precheck, or approval was rejected or expired before a possible send. | Tell the owner. Never raise `--max` or drop `--pay-to`. A repeated `--op` may already have paid. Check `paid` and `tx`. |
+| 4 | Paid without delivery | Report `tx`. Never pay again. |
+| 5 | Unknown. Includes an unresolved or busy purchase, a transaction that differs from the plan, or a request that stopped after a possible send without proof of failure. | Never repeat the purchase. Follow the recovery steps below. |
+
+- For `buy`, run `superstables budget reconcile --rail R --chain C --op ID` with the original operation ID.
+  For `buy-once`, run `superstables budget wait --id ID --shown` again, including when `final: false`.
+  Keep the original chain and add `--testnet` for testnets.
+- For an owner action, check `steps`, `tx`, `superstables budget status` and wallet activity.
+  If an earlier step of hosted setup or `recover` may have moved funds, a later refusal or failure
+  gives exit 5 even if that later step has proof of failure. If `recover` returns `final: false` and
+  `message_for_owner`, the owner still needs to approve. Send that message and end your turn.
 
 Every command and flag: [Budget CLI reference](cli-budget.md). The rails, every chain and its
 faucets, Tempo and Solana: [Budget rails and chains](../budget/README.md).

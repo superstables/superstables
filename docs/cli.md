@@ -86,130 +86,38 @@ Commands:
                                  the RPCs owner actions trust
   help [command]                 display help for command
 
-What this is:
-  A client for paying per request with stablecoins (USDC; OUSD on Tempo, USDG on Robinhood Chain):
-  find a paid service, quote it, and pay it. Mainnet by default. --testnet (or SUPERSTABLES_TESTNET=1)
-  uses the testnets and test tokens instead, for that run.
-  The agent can ask for a payment but cannot approve one.
+Mainnet by default. --testnet uses test tokens. The agent can request approval. Only the owner approves.
 
-Two ways to pay: Budgets or Single purchase
-  budget   Budgets. The owner grants an on-chain budget once, from their wallet; the agent then
-           buys on its own until the budget is spent, expires or is revoked. The chain enforces
-           the limit. Rails: evm (Base, Arc, Arbitrum, Polygon, SKALE Base, Ethereum, Robinhood
-           Chain), tempo (Tempo), solana (Solana), and with --testnet their testnets. Use it when the
-           agent should buy without asking each time.
-  pay      Single purchase on your machine. The owner approves each payment in their own wallet:
-           a browser wallet such as MetaMask (Phantom on Solana) on a page `pay` serves on
-           127.0.0.1 (the default), or the local wallet process (--wallet local, EVM chains only).
-           x402 on the EVM chains above and Solana, MPP on Tempo, and with --testnet their testnets.
-           Use it when the owner is there to approve.
-           Or `budget buy-once`: Single purchase on superstables.com, approved from any
-           device (needs an account there), for the services `superstables budget find --once` lists.
+Budgets
+  The owner grants an on-chain limit. The agent key signs purchases within it.
+  superstables budget setup --rail evm --key-store os-keychain
+  superstables budget --help                            all budget commands and next steps
 
-Start here, pay:
-  superstables setup                                   owner, once: home directory and policy (pay only)
-  superstables doctor                                  check what a payment needs
-  superstables find "btc price"                        what can be bought, and the commands to pay it
-  superstables quote --service <id> --param k=v        the price and the policy checks; nothing is signed
-  superstables pay <quote-id>                          prints an approval link; the owner approves in their wallet
-  superstables status <attempt-id>                     where a payment got to
+Single purchase on superstables.com
+  The owner signs in and approves one purchase from any device.
+  superstables budget find --once --testnet --chain base-sepolia
+  superstables budget buy-once --testnet --service superstables-demo-market-data --param asset=BTC --max 0.01
 
-Start here, Single purchase on superstables.com:
-  superstables budget find --once                      the services you can buy this way
-  superstables budget buy-once --service <id> --max M  the owner approves one purchase on superstables.com
+Single purchase on your machine
+  The owner approves each payment in their wallet. `superstables setup` is for pay only.
+  superstables setup                                    owner, once
+  superstables doctor
+  superstables find "btc price"
+  superstables quote --testnet 'https://www.superstables.com/api/demo/market?asset=BTC'
+  superstables pay --testnet <quote-id>
+  superstables status --testnet <attempt-id>
 
-Seller credit (a seller account on superstables.com):
-  superstables seller credit                          the prepaid credit referral fees come out of
-  superstables seller top-up <amount> --testnet       add to it with test USDC on Base Sepolia
-  The seller API key comes from SUPERSTABLES_SELLER_API_KEY and goes only to the Superstables
-  origin, never into this output. A top-up is paid like any purchase: the owner approves it.
+Output and configuration
+  With --json, commands that support it write one JSON value to stdout and progress to stderr.
+  See docs/install.md#environment-variables for settings and environment variables.
 
-Start here, budget: superstables budget setup --rail evm --key-store os-keychain
-  `superstables setup` is for pay only. Budgets are a separate tool; each subcommand takes --help.
-  An owner command prints an approval link: an agent may start it and hand it to the owner,
-  but only the owner approves, in their own wallet. Typical evm order: setup, fund-agent, doctor,
-  grant, then buy.
-    setup       owner  connect the owner's wallet (a free signature) and create the agent key
-    fund-agent  owner  send the agent gas (evm) or fee SOL (solana)
-    doctor             keys, addresses, RPC and balances; says what to top up
-    preflight          a seller's price and address; signs nothing
-    status             the budget left, its expiry, whether it is revoked; reads the chain
-    grant       owner  grant the budget: an amount, and on tempo an expiry, period and sellers
-    buy         agent  one purchase under the budget (--max is required)
-    reconcile          read the chain for one purchase whose outcome is unknown
-    revoke      owner  end the budget on chain
-    recover     owner  evm: stop the allowance and return stranded funds to the owner
-    wait               wait for an owner approval an agent started (--id)
-
-Who runs what:
-  owner   setup, wallet init, wallet serve, wallet open, policy init, owner settings, and every approval
-  agent   find, quote, pay, status, receipts, attempts, doctor
-  seller  seller credit and seller top-up, with the seller account's key
-  Either may run the read-only commands.
-
-Owner settings:
-  superstables owner settings show   the approval site and the RPCs that owner actions trust (read only)
-  superstables owner settings sign   your wallet signs these settings, your spend policy, your retired agent keys and your enabled chains
-  Changes run only in the owner's own terminal. SUPERSTABLES_SITE and the RPC variables count for
-  owner actions only when they name what these settings allow. Signed settings apply only to approvals
-  made with the wallet that signed them; pay and the local wallet refuse a policy file that differs from
-  the signed one until you sign again.
-
-Where state lives:
-  SUPERSTABLES_HOME, default ~/.superstables (--home <dir> for one command): policy.yaml,
-  records/ (quotes, attempts, receipts, approvals), wallet/ (--wallet local only), keys/budget/
-  and budget/ (budget only).
-
-Discovery:
-  find reads a built-in catalogue and the public index at https://www.superstables.com/api/v1/services.
-  SUPERSTABLES_INDEX_URL points it at another index with the same API (one you run), or
-  switches it off with `off`. Index listings show their payment protocols (rails) and chains, and
-  whether pay or a budget rail could pay them. Mainnet by default; testnets need --testnet.
-
-Environment:
-  SUPERSTABLES_HOME              where state lives (default ~/.superstables)
-  SUPERSTABLES_WALLET            browser (default) or local: who signs pay's payments
-  SUPERSTABLES_TESTNET           1: testnets only, as --testnet does (default: mainnets)
-  SUPERSTABLES_POLICY            the spend policy file (default $SUPERSTABLES_HOME/policy.yaml); ~/.superstables/policy.yaml applies as well when it exists
-  SUPERSTABLES_INDEX_URL         the index find reads; `off` to skip it
-  SUPERSTABLES_DEMO_SERVICES     on: also list Superstables' testnet services from the catalogue on superstables.com
-                                 (most are simulated; the market data service returns live prices)
-  SUPERSTABLES_CATALOGUE_URL     where those services are listed; `off` to skip it
-  SUPERSTABLES_DEMO_SERVICE_URL  another instance of the demo market-data service
-  SUPERSTABLES_REFERRALS         off: do not remember or send the referral tokens of index listings
-  SUPERSTABLES_PURCHASE_REPORTS  off: do not report settled budget purchases to the site the budget is linked to
-  SUPERSTABLES_RPC_URL           the Base Sepolia RPC for balances and the chain check on a settlement
-                                 (https, or http on this machine); wallets adding the chain get the public RPC;
-                                 unset: the RPC set with superstables owner settings rpc, else the chain's public one
-  SUPERSTABLES_TEMPO_RPC         the Tempo Moderato RPC for pay's chain checks (https, or http on this machine);
-                                 unset: the RPC set with superstables owner settings rpc, else the chain's public one
-  SUPERSTABLES_SOLANA_RPC        the Solana devnet RPC for pay's chain checks (https, or http on this machine);
-                                 unset: the RPC set with superstables owner settings rpc, else the chain's public one
-  SUPERSTABLES_APPROVE_PORT      a fixed port for pay's approval page; unset, this install's own port or a free one when busy
-  SUPERSTABLES_WALLET_URL        the local wallet over TCP, for one started with wallet serve --tcp (default: its private
-                                 socket in the wallet folder; its page is on http://127.0.0.1:4411)
-  SUPERSTABLES_DOCTOR_OFFLINE    1: doctor skips the network checks and the npm update check
-  SUPERSTABLES_NO_UPDATE_CHECK   1: interactive doctor does not ask npm for a newer client release
-  SUPERSTABLES_DEMO_PAY_TO       where demo-service's earnings go
-  SUPERSTABLES_SELLER_API_KEY    the seller API key seller credit and seller top-up send to superstables.com
-                                 (never printed)
-
-Output:
-  find, quote, pay, status, receipts, attempts and the seller commands take --json: one JSON value
-  on stdout, progress and notes on stderr. An error under --json is {"error", "exit_code"} on stdout.
-
-Exit codes (the same numbers as `superstables budget`):
-  0  done: printed what was asked; for pay, the payment settled (chain: verified, or unchecked until checked
-     again) and the service answered
-  1  failed: nothing was paid. Includes an approval that expired or was abandoned, and a service or
-     wallet that could not be reached
-  2  bad input: unknown command or flag, a missing or wrong parameter, an unknown id, or a quote
-     that is used or expired. Nothing was done
-  3  refused: the owner rejected the payment, or a spend policy refused it. Nothing was paid
-  4  paid, not delivered: the payment settled (verified or unchecked) but the service answered with an error,
-     or its answer did not arrive in full. Do not pay again
-  5  unknown: the payment may or may not have settled. Do not pay again until you have checked
-     `superstables receipts` and the payer's account on the explorer
+Exit codes:
+  0  done or pending (check state and final)
+  1  failed (check the transaction and next before retrying)
+  2  bad input
+  3  refused
+  4  paid, not delivered. Do not pay again.
+  5  unknown. Do not pay again. Check status and receipts for pay, reconcile or wait for budget.
 ```
 
 ## superstables setup
@@ -522,12 +430,33 @@ Options:
                     approval link go to stderr
   -h, --help        display help for command
 
-How it runs: pay asks the seller for its price again, then asks the owner. In browser mode (the
-default) it serves the approval page itself on 127.0.0.1 and prints its approval link; the page
-works only while this command runs, and only in a browser on this machine (over SSH, forward the
-port the approval link names: ssh -L <port>:127.0.0.1:<port>). With --wallet local the request goes
-to the wallet process, whose page outlives this command; when pay stops waiting it cancels the
-request there, so approving it afterwards signs nothing.
+Example:
+  $ superstables pay 6f1c9a2e-0000-4000-8000-000000000000
+  $ superstables pay <quote-id> --json > pay.json 2> pay.log &
+
+Retrying: a quote starts at most one attempt. Follow next (Next in text output).
+
+Wait: awaiting_approval, approved or submitting. Keep pay running.
+
+Do not pay again: settled or paid_service_failed means paid. A verified payment matches the chain.
+For unchecked, run superstables status <attempt-id> to check the seller's report.
+
+Check first: for uncertain (including chain mismatch), do not quote or pay again. Run superstables
+status <attempt-id>. Only failed with chain unpaid rules out payment after uncertainty. For failed
+with a transaction and no unpaid result, check the transaction before retrying.
+
+If still authorized, take a new quote after denied (owner rejected), expired (approval timed out),
+abandoned (see abandoned_by) or failed with no transaction or chain unpaid. Reuse a quote only when
+next says you can because the owner was never asked.
+
+Browser approval: pay checks the price again and serves the approval link on 127.0.0.1. In browser
+mode the page works only while this command runs. Over SSH, forward the port in the link with ssh -L
+<port>:127.0.0.1:<port> user@host. If the usual port is busy, pay picks a free one. Never stop
+another pay process. SUPERSTABLES_APPROVE_PORT=0 picks any free port. A busy fixed port fails before
+asking the owner and leaves the quote usable.
+
+With --wallet local, the wallet page stays open. When pay stops waiting it cancels the request, so
+approving it later signs nothing.
 
 Chains: x402 with test USDC on Base Sepolia, Arc Testnet, Arbitrum Sepolia, Polygon Amoy, SKALE Base
 Sepolia, Ethereum Sepolia and Solana devnet, and with test USDG on Robinhood Chain Testnet; MPP with
@@ -544,13 +473,6 @@ default). After the owner approves, settlement takes up to 2 more minutes. --wai
 for the owner after N seconds; if nobody has decided by then, the attempt ends `abandoned`, which is
 not a rejection. Once the owner has approved, pay waits for the settlement whatever --wait says.
 
-Ports: each install picks its own port for the page, once, in 20000-29999, and keeps it in
-approve-port in the home folder. When another pay on this machine is already waiting there for its
-owner, this one takes a free port and says so under the approval link; two payments can wait at
-once. Never stop another pay process to free a port: it is someone's payment waiting for an answer.
-SUPERSTABLES_APPROVE_PORT=<port> fixes the port instead (0 picks any free one); a fixed port that is
-busy fails at once, the owner is not asked and the quote can still be paid.
-
 For agents: the approval link is printed as soon as it exists, but pay keeps running until the owner
 decides. If your tool shows output only when a command ends, run pay in the background with its
 output going to a file and show the owner the approval link from that file.
@@ -558,28 +480,9 @@ output going to a file and show the owner the approval link from that file.
 Where the answer is: the service's response is printed after the receipt (up to 4,000 characters are
 kept); with --json it is service_response. `superstables status <attempt-id>` shows it again later.
 
-Retrying: a quote starts at most one attempt. After denied, expired, abandoned or failed, take a new
-quote and pay that, unless the Next line (next, with --json) says the same quote can still be paid
-(the owner was never asked). After paid_service_failed, do not pay again. After uncertain, do not
-pay again or quote the same request again: `superstables status` looks for the payment on chain, and
-only when it ends the attempt failed with chain unpaid was nothing paid.
-
-States: awaiting_approval, approved, submitting (not final); settled, paid_service_failed (paid;
-chain says verified, when the client read the transaction on chain and it is this payment, or
-unchecked, when it rests on the seller's report until `superstables status` checks again); denied
-(the owner rejected it), expired (nobody approved in the window), abandoned (the wait ended before
-anyone decided; abandoned_by says whether this process was stopped, --wait ran out or the page
-closed), failed (nothing was paid: the payment never left this machine, or chain unpaid, when the
-chain shows it was never made and can no longer be); uncertain (the payment may or may not have
-settled, including after the seller said it did not, and when the chain shows the seller's
-transaction is not this payment: chain mismatch).
-
 Moves money: yes, once, and only after the owner approves it in their own wallet. Calling pay only
   asks; the agent cannot approve.
 Run by: the agent (or the owner); the owner approves.
-Example:
-  $ superstables pay 6f1c9a2e-0000-4000-8000-000000000000
-  $ superstables pay <quote-id> --json > pay.json 2> pay.log &
 Prints: each state as it happens, the approval link once, the outcome in one sentence, the receipt,
   the service's response and the next command. With --json, one object: attempt_id, quote_id, state,
   final, chain_final, message, next, reason, refusal, receipt (or transaction, for a payment without

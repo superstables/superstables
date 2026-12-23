@@ -95,7 +95,7 @@ describe("the superstables CLI", () => {
     expect(result.stdout).toContain("Mainnet by default. --testnet");
     // The hosted catalogue is not simulated as a whole: its market data service returns live prices.
     expect(result.stdout).not.toMatch(/simulated demo services/);
-    expect(result.stdout).toMatch(/most are simulated; the market data service returns live prices/);
+    expect(readFileSync(join(ROOT, "docs/install.md"), "utf8")).toMatch(/Most return prepared sample output.*the market data service returns live prices/);
     const find = await run(["find", "--help"]);
     expect(find.stdout).not.toMatch(/simulated demo services/);
     expect(find.stdout).toMatch(/the market data\s+service\s+returns\s+live\s+prices/);
@@ -353,16 +353,23 @@ describe("the help", () => {
     const { stdout, code } = await run(["--help"]);
     expect(code).toBe(0);
     expect(stdout).toContain("Mainnet by default. --testnet");
-    expect(stdout).toContain("Two ways to pay");
+    expect(stdout).toMatch(/Budgets\n[\s\S]+Single purchase on superstables.com[\s\S]+Single purchase on your machine/);
+    expect(stdout).toContain("Only the owner approves");
+    expect(stdout).toContain("superstables budget --help");
+    expect(stdout).toContain("docs/install.md#environment-variables");
+    expect(stdout).toContain("one JSON value to stdout");
+    expect(stdout).not.toContain("Environment:");
+    const config = readFileSync(join(ROOT, "docs/install.md"), "utf8");
     expect(stdout).toContain("superstables budget setup --rail evm");
     expect(stdout).toContain("`superstables setup` is for pay only");
     // the second single-purchase way: the owner approves on superstables.com, from any device
     expect(stdout).toContain("budget buy-once");
-    expect(stdout).toContain("Start here, Single purchase on superstables.com");
+    expect(stdout).toContain("Single purchase on superstables.com");
     expect(stdout).toContain("superstables budget find --once");
-    expect(stdout).toMatch(/budget buy-once --service <id> --max M/);
+    expect(stdout).toMatch(/budget buy-once --testnet --service \S+ --param asset=BTC --max 0\.01/);
+    const directory = (await run(["budget", "--help"])).stdout;
     for (const sub of ["setup", "fund-agent", "doctor", "preflight", "status", "grant", "buy", "reconcile", "revoke", "recover", "wait"]) {
-      expect(stdout).toMatch(new RegExp(`^ {4}${sub} `, "m"));
+      expect(directory).toMatch(new RegExp(`^ {2}${sub} `, "m"));
     }
     for (const env of [
       "SUPERSTABLES_HOME",
@@ -372,9 +379,9 @@ describe("the help", () => {
       "SUPERSTABLES_DEMO_SERVICES",
       "SUPERSTABLES_RPC_URL",
     ]) {
-      expect(stdout).toContain(env);
+      expect(config).toContain(env);
     }
-    expect(stdout).toContain("https://www.superstables.com/api/v1/services");
+    expect(config).toContain("https://www.superstables.com/api/v1/services");
     for (const exit of ["0  done", "1  failed", "2  bad input", "3  refused", "4  paid, not delivered", "5  unknown"]) {
       expect(stdout).toContain(exit);
     }
@@ -382,6 +389,10 @@ describe("the help", () => {
 
   it("tells pay's reader how long it waits, how long the page lives, where the answer is and how to retry", async () => {
     const stdout = (await run(["pay", "--help"])).stdout.replace(/\s+/g, " ");
+    expect(stdout).toMatch(/Example: .*superstables pay .*Retrying: .*Do not pay again: .*Check first: .*Browser approval:/);
+    for (const rule of ["ssh -L", "busy fixed port", "cancels the request", "chain unpaid", "chain mismatch", "2 more minutes", "a rejection the page reports"]) {
+      expect(stdout).toContain(rule);
+    }
     expect(stdout).toContain("the browser page gives the owner 5 minutes");
     expect(stdout).toContain("the page works only while this command runs");
     expect(stdout).toContain("service_response");

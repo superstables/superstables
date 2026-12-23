@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Shortened CLI help and clarified when to wait, reconcile a purchase or check a partially completed budget approval.
+
 ## [1.4.8] - Updated client guides and CLI help
 
 - Clarified mainnet key storage, Tempo payments and Robinhood Chain settlement in the guides. The uninstall instructions now warn about funds on all chains.
