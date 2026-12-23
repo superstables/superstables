@@ -15,13 +15,15 @@
 # publisher for this file with `npm stage publish` only, so this job can never put a version live.
 #
 # With `probe` it only asks npm for the credential, the way the stage step does, and stops: nothing is packed or
-# staged. `superstables-release ship` runs that before anything is public, because npm checks the trusted publisher
-# only when it is used, and a new one that has not published within 2 days expires.
+# staged. `superstables-release ship` offers that before anything is released, because npm checks the trusted publisher
+# only when it is used, and a new one that has not published within 2 days expires. The run itself is public, like
+# every run here, so ship starts it only on the owner's typed yes, and its name says it is a check.
 #
 # It runs on a GitHub-hosted runner (npm accepts OIDC only from cloud runners, and public repos never
 # use the self-hosted runner), and only in the public repo superstables/superstables, whose URL
 # package.json names as "repository" (npm requires an exact match). In the private repo it is skipped.
 name: npm stage
+run-name: ${{ inputs.probe && 'npm login check (stages nothing)' || format('npm stage {0}', inputs.tag) }}
 
 on:
   workflow_dispatch:
@@ -59,28 +61,56 @@ jobs:
       # npm's own CLI hides a refused exchange and then fails with E401 on setup-node's placeholder token, so ask first and
       # say what npm answered. The credential is discarded; the stage step gets its own. Only a probe fails here: a stage run
       # goes on to npm's own answer, so a fault in this check cannot block a release.
+      # superstables-release reads the two annotations below ("npm refused this workflow", "Trusted publisher not checked").
       - name: Check npm accepts this workflow
         env:
           PROBE: ${{ inputs.probe }}
         run: |
-          refused() { [[ "$PROBE" != true ]] || exit 1; exit 0; }
-          ID_TOKEN=$(curl -sS --retry 2 --max-time 30 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -r '.value // empty') || ID_TOKEN=""
-          [[ -n "$ID_TOKEN" ]] || { echo "::error::GitHub gave this job no OIDC token; it needs id-token: write"; refused; }
+          LEVEL=warning; [[ "$PROBE" != true ]] || LEVEL=error
+          finish() { [[ "$PROBE" != true ]] || exit 1; exit 0; }
+          # An outage, or any answer that is not npm's yes or no.
+          unchecked() {
+            echo "::$LEVEL::Trusted publisher not checked: $1"
+            echo "This says nothing about the trusted publisher: leave its settings alone and run this again."
+            finish
+          }
+          # Sets CURL_EXIT, HTTP and BODY. $1: the bearer token, sent on stdin so it is in no process's arguments.
+          ask() {
+            local token=$1 out
+            shift
+            CURL_EXIT=0
+            out=$(printf 'Authorization: Bearer %s\n' "$token" \
+              | curl -sS --max-time 30 --header @- --write-out '\n%{http_code}' "$@") || CURL_EXIT=$?
+            HTTP=${out##*$'\n'} BODY=${out%$'\n'*}
+          }
+          field() { jq -r "$1 | strings" <<<"$BODY" 2>/dev/null | head -n 1; }
+
+          [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" && -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]] \
+            || unchecked "GitHub offered this job no OIDC token; it needs id-token: write"
+          ask "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org"
+          (( CURL_EXIT == 0 )) || unchecked "GitHub's OIDC endpoint did not answer (curl exit $CURL_EXIT)"
+          [[ "$HTTP" == 200 ]] || unchecked "GitHub's OIDC endpoint answered HTTP $HTTP"
+          ID_TOKEN=$(field .value)
+          [[ -n "$ID_TOKEN" ]] || unchecked "GitHub's OIDC endpoint answered without a token"
           echo "::add-mask::$ID_TOKEN"
-          ANSWER=$(curl -sS --max-time 30 -X POST -H "Authorization: Bearer $ID_TOKEN" \
-            "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@superstables%2fclient") || ANSWER='{}'
-          NPM_CREDENTIAL=$(jq -r '.token // empty' <<<"$ANSWER" 2>/dev/null) || NPM_CREDENTIAL=""
-          if [[ -z "$NPM_CREDENTIAL" ]]; then
-            MESSAGE=$(jq -r '.message // "no message"' <<<"$ANSWER" 2>/dev/null | head -n 1) || MESSAGE="an unreadable answer"
-            echo "::error::npm refused this workflow as a trusted publisher of @superstables/client: ${MESSAGE:-no message}"
-            echo "On npmjs.com, the package's Settings, Trusted Publisher must name exactly: organization superstables,"
-            echo "repository superstables, workflow npm-stage.yml, no environment. An entry that did not publish within"
-            echo "2 days of being made has expired: delete it and add it again."
-            refused
-          fi
-          echo "::add-mask::$NPM_CREDENTIAL"
-          echo "npm accepts this workflow as a trusted publisher of @superstables/client."
+
+          ask "$ID_TOKEN" -X POST "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@superstables%2fclient"
+          (( CURL_EXIT == 0 )) || unchecked "npm did not answer (curl exit $CURL_EXIT)"
+          case "$HTTP" in
+            2??)
+              NPM_CREDENTIAL=$(field .token)
+              [[ -n "$NPM_CREDENTIAL" ]] || unchecked "npm answered HTTP $HTTP without a credential"
+              echo "::add-mask::$NPM_CREDENTIAL"
+              echo "npm accepts this workflow as a trusted publisher of @superstables/client." ;;
+            400|401|403|404|422)
+              MESSAGE=$(field .message)
+              echo "::$LEVEL::npm refused this workflow as a trusted publisher of @superstables/client: HTTP $HTTP, ${MESSAGE:-no message}"
+              echo "On npmjs.com, the package's Settings, Trusted Publisher must name exactly: organization superstables,"
+              echo "repository superstables, workflow npm-stage.yml, no environment. An entry that did not publish within"
+              echo "2 days of being made has expired: delete it and add it again."
+              finish ;;
+            *) unchecked "npm answered HTTP $HTTP" ;;
+          esac
 
       - name: Check the tag
         if: ${{ !inputs.probe }}
