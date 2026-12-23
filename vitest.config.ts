@@ -17,6 +17,8 @@ class LongestFirst extends BaseSequencer {
 
 // Test files that start the CLI or other processes and take ten seconds or more on the CI runner.
 // `npm run test:fast` skips them; `npm test` and the CI full workflow (nightly and on demand) run everything. A new test file is fast until it is listed here.
+// test/budget/guidance.test.ts and test/cli/cli.test.ts are slow but stay in the fast run: they hold the --help and guide text to the
+// commands, so a wording change breaks them, and `superstables-release ship` runs the fast tests before a release.
 const SLOW = [
   "test/budget/agent-binding.test.ts",
   "test/budget/agent-key-store.test.ts",
@@ -34,7 +36,6 @@ const SLOW = [
   "test/budget/evm-purchase-checks.test.ts",
   "test/budget/evm-rpc-order.test.ts",
   "test/budget/evm-quorum.test.ts",
-  "test/budget/guidance.test.ts",
   "test/budget/hosted-cancel.test.ts",
   "test/budget/hosted-sink-fuzz.test.ts",
   "test/budget/hosted-sink.test.ts",
@@ -61,7 +62,6 @@ const SLOW = [
   "test/budget/tempo-challenges.test.ts",
   "test/budget/tempo-push.test.ts",
   "test/budget/tempo-rpc.test.ts",
-  "test/cli/cli.test.ts",
   "test/cli/owner-settings-command.test.ts",
   "test/cli/wallet-encrypted.test.ts",
   "test/cli/owner-settings-sign.test.ts",
