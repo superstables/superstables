@@ -43,18 +43,11 @@ client with `npx` for operations that need your machine or when connector tools 
 decline to connect. Its install steps are in the README and on superstables.com's Get started page.
 In Claude (claude.ai, Claude desktop and mobile), the plugin zip is uploaded in Customize › Plugins.
 
-**The connector.** A chat app (Claude, ChatGPT or Grok Bot) adds `https://mcp.superstables.com`
-without the plugin. It can find services, request a purchase you approve on superstables.com, list or
-cancel the purchase requests it made, read budgets, give you the link to revoke one, and remove an agent
-that has no spending permission. It cannot run the client, so it declines budget set-up,
-grants, funding, buying under a budget and `pay`. The chat shows each approval link with a line
-naming the account's wallets by their last four characters; if that is not your account, don't
-approve. Grok Bot takes the same URL: ask the bot in chat to add a remote MCP server with it, then
-sign in. The sign-in page should name the app Grok Bot; if it names another app, stop. In our testing
-on testnet, the Grok Bot desktop app signed in, found services and completed single purchases on Base
-Sepolia. Other chains, reading an existing budget and phone use are not tested yet. The steps for each app are at
-[superstables.com/docs/chat-apps](https://www.superstables.com/docs/chat-apps), and
-[the README](../README.md#or-the-connector) says what Grok Bot can and can't do.
+**The connector.** In Claude, ChatGPT or Grok Bot, follow the [chat-app setup guide](https://www.superstables.com/docs/chat-apps)
+to add `https://mcp.superstables.com` without the plugin. In Grok Bot, ask in chat to add that URL as a remote MCP server.
+Check that the sign-in page names the app you chose and that the wallet addresses beside each approval link
+end in the last four characters you expect. Stop if either check fails.
+See [what the connector can do](../README.md#or-the-connector).
 
 **The agent skill, from Get started.** The one-line prompt on superstables.com's Get started page
 has the agent install the plugin in Claude Code and Codex, and in other agents that run commands
@@ -326,6 +319,9 @@ wallet, `pay` fails with "the wallet is not running", and nothing can be signed.
 | `SUPERSTABLES_TESTNET` | unset (mainnet) | `1` or `true` makes the run testnet-only, as `--testnet` does; unset, empty, `0` or `false` keeps the default, mainnet, and any other value is an error that names the variable and refuses every chain. Each mainnet must still pass the chain gate's checks ([Mainnet](security.md#mainnet)) |
 | `SUPERSTABLES_ALLOW_SITE` | unset | No longer read; a warning is printed when it is set. Use `superstables owner settings site <origin>` |
 | `SUPERSTABLES_DOCTOR_OFFLINE` | unset | `1` makes `doctor` skip every check that needs network access |
+| `SUPERSTABLES_REFERRALS` | unset | Set to `off` to skip saving and sending referral tokens from index listings |
+| `SUPERSTABLES_PURCHASE_REPORTS` | unset | Set to `off` to skip reporting settled budget purchases to the linked site |
+| `SUPERSTABLES_SELLER_API_KEY` | unset | Authenticates `seller credit` and `seller top-up` with superstables.com |
 | `SUPERSTABLES_NO_UPDATE_CHECK` | unset | `1` skips the interactive doctor check for a newer client release |
 
 `SUPERSTABLES_HOME` is read when state is first touched, so set it before starting a process

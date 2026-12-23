@@ -25,66 +25,19 @@ This page is generated from the help by `npm run docs:cli`, and CI fails when th
 ## superstables budget
 
 ```text
-superstables budget: on-chain budgets for an agent. The owner grants a budget once, from their own wallet; the
-agent then buys on its own, purchase by purchase, until the budget is spent or revoked. The chain enforces the limit.
-Mainnet by default: every rail's mainnets are open. --testnet (or SUPERSTABLES_TESTNET=1) uses the testnets instead.
+superstables budget: the owner grants an on-chain limit. The agent key signs purchases within it.
+Mainnet by default. --testnet (or SUPERSTABLES_TESTNET=1) uses test tokens.
 
-Start here, the owner (once per rail and chain; each step prints an approval link that opens on a page on this
-computer, no account needed (the default); the owner approves in their own wallet):
-  superstables budget setup --rail evm --key-store os-keychain  connect the owner's wallet (a free signature); creates the agent key
-  superstables budget fund-agent --rail evm         send the agent key gas for its own transactions (evm and solana)
-  superstables budget doctor --rail evm             check keys, addresses and balances; says what to top up
-  superstables budget grant --rail evm --amount 5   an allowance of 5 USDC from the owner's wallet; the USDC stays there
-
-Or approve from a device with the owner's wallet on superstables.com (needs an account; the owner signs in with an Ethereum or Solana wallet or an email address):
+Start on this machine (no account needed). Only the owner approves in their wallet.
+  superstables budget setup --rail evm --key-store os-keychain
+  evm and solana: setup, fund-agent, doctor, grant. On tempo: setup, grant. See setup --help.
+Or approve on superstables.com (needs an account) when the owner asks:
   superstables budget setup --rail evm --key-store os-keychain --hosted --grant 5 --fund
-                                                    one approval link for all of it: add agent, gas, budget
-Use this one when the owner asks for it.
-An agent may run these to start them and hand the owner the approval link. Only the owner approves.
-
-Start here, the agent:
-  superstables budget status --rail evm             is there a budget here, and how much is left
-  superstables budget preflight --rail evm --url U  the seller's price and payee; signs nothing
-  superstables budget buy --rail evm --url U --max 0.02 --pay-to ADDR
-                                                    one purchase of at most 0.02 USDC, signed by the agent key
-  superstables budget reconcile --rail evm --op ID  after exit 5: what happened to that purchase
-If status says no budget has been set up here (exit 1), or remaining is 0, do not buy, and do not switch to another way
-of paying on your own: stop and ask. The owner can take the steps above, or approve this one payment with superstables pay
-(chains: superstables pay --help), or with superstables budget buy-once for a service find --once lists. preflight still
-works without a budget, so the answer can say whether the price fits.
-
-Single purchase on superstables.com, no budget (no setup; the chain comes from the listing):
-  superstables budget find --once                   the services available for Single purchase on superstables.com
-  superstables budget buy-once --service ID --max M one purchase the owner approves on superstables.com
-
-Rails and chains (--chain; the default is marked):
-  evm     base-sepolia (Base Sepolia), arc-testnet (Arc Testnet), arbitrum-sepolia (Arbitrum Sepolia),
-          polygon-amoy (Polygon Amoy), skale-base-sepolia (SKALE Base Sepolia),
-          ethereum-sepolia (Ethereum Sepolia), robinhood-testnet (Robinhood Chain Testnet),
-          base (Base, default), arc (Arc), arbitrum (Arbitrum One), polygon (Polygon), skale-base (SKALE Base),
-          ethereum (Ethereum), robinhood (Robinhood Chain)
-          The budget is USDC (USDG on Robinhood Chain and its testnet). Sellers: x402.
-  tempo   moderato (Tempo Moderato), tempo (Tempo, default). The budget is OUSD on tempo, pathUSD on moderato.
-          Sellers: MPP (tempo.charge).
-  solana  devnet (Solana devnet), solana (Solana, default). The budget is USDC. Sellers: x402.
-  Chain to rail: Base Sepolia, Arc Testnet, Arbitrum Sepolia, Polygon Amoy, SKALE Base Sepolia, Ethereum Sepolia, Robinhood Chain Testnet, Base, Arc, Arbitrum One, Polygon, SKALE Base, Ethereum and Robinhood Chain are evm;
-  Tempo Moderato and Tempo are tempo; Solana devnet and Solana are solana. superstables find --budget names the rail and chain for a listing,
-  and prints the commands to buy it.
-
-The owner's steps, in order, once per rail and chain:
-  evm     setup, fund-agent, doctor, grant.
-          setup: the owner connects their wallet and signs a free message; this machine gets an agent key.
-          fund-agent: the owner sends the agent key a little of the chain's gas token (ETH on Base Sepolia, Arbitrum
-          Sepolia, Ethereum Sepolia and Robinhood Chain Testnet, USDC on Arc Testnet, POL on Polygon Amoy, CREDIT on
-          SKALE Base Sepolia; on the mainnets, ETH on Base, Arbitrum One, Ethereum and Robinhood Chain, USDC on Arc, POL
-          on Polygon, CREDIT on SKALE Base) so it can pay for its own transactions. On Arc, that gas transfer is USDC,
-          separate from the budget allowance. A mainnet has no faucet: the owner adds the real tokens to their wallet.
-          grant: an allowance (USDC approve; USDG on Robinhood Chain and its testnet) from the owner's wallet to the agent key.
-          The token stays in the owner's wallet until a purchase: each buy pulls exactly its price, then pays the seller.
-  tempo   setup, grant. grant authorizes the agent's access key to spend the owner's OUSD (pathUSD on moderato) up to a limit, until an
-          expiry (default 24 hours). The agent needs no gas: fees come from the owner.
-  solana  setup, fund-agent, doctor, grant. fund-agent sends the agent SOL for fees (default 0.01). grant makes the agent
-          the delegate of the owner's USDC account, up to the amount; the USDC stays in the owner's account until a purchase.
+Before buying, check the budget and the seller's price:
+  superstables budget status --rail evm
+  superstables budget preflight --rail evm --url U
+  superstables budget buy --rail evm --url U --max 0.02 --pay-to ADDR --op ID
+If the budget is missing or empty, stop and ask the owner before changing how to pay.
 
 Commands (each takes --help):
   setup       owner   connect the owner's wallet, create the agent key (--hosted)        moves no money
@@ -104,6 +57,20 @@ Commands (each takes --help):
   buy-once    agent   one purchase the owner approves on superstables.com                moves money
   --version names this build.
 
+Rails and chains (--chain; the default is marked):
+  evm     base-sepolia (Base Sepolia), arc-testnet (Arc Testnet), arbitrum-sepolia (Arbitrum Sepolia),
+          polygon-amoy (Polygon Amoy), skale-base-sepolia (SKALE Base Sepolia),
+          ethereum-sepolia (Ethereum Sepolia), robinhood-testnet (Robinhood Chain Testnet),
+          base (Base, default), arc (Arc), arbitrum (Arbitrum One), polygon (Polygon), skale-base (SKALE Base),
+          ethereum (Ethereum), robinhood (Robinhood Chain)
+          The budget is USDC (USDG on Robinhood Chain and its testnet). Sellers: x402.
+  tempo   moderato (Tempo Moderato), tempo (Tempo, default). The budget is OUSD on tempo, pathUSD on moderato.
+          Sellers: MPP (tempo.charge).
+  solana  devnet (Solana devnet), solana (Solana, default). The budget is USDC. Sellers: x402.
+  Chain to rail: Base Sepolia, Arc Testnet, Arbitrum Sepolia, Polygon Amoy, SKALE Base Sepolia, Ethereum Sepolia, Robinhood Chain Testnet, Base, Arc, Arbitrum One, Polygon, SKALE Base, Ethereum and Robinhood Chain are evm;
+  Tempo Moderato and Tempo are tempo; Solana devnet and Solana are solana. superstables find --budget names the rail and chain for a listing,
+  and prints the commands to buy it.
+
 Owner approvals: an owner command starts a page on 127.0.0.1 and prints its approval link once, as a line
   APPROVE {"action","url","expires","terms"}
 The owner opens it in the browser that has their wallet. The page is on this machine only: over SSH, forward its port
@@ -113,10 +80,9 @@ their account must have a wallet linked for the chain (an Ethereum wallet for EV
 Solana); an account admin links wallets on the account page. The APPROVE line also carries a matchCode the owner picks there. Not in a terminal (an agent), the
 command returns at once with state waiting_owner and final false. Reply to the owner with message_for_owner from the RESULT, word for word
 (you may add one short line before it), and end your turn; when they say they've approved, run
-superstables budget wait --id ID --shown. The approval link expires after --timeout seconds (default 600): if the wallet
-was not asked to send by then, the command ends refused (exit 3) and that approval sent nothing; run it again. In
-setup --hosted with --grant or --fund, and in recover, an earlier step may already have completed: read steps, tx and
-budget status.
+superstables budget wait --id ID --shown. The approval link expires after --timeout seconds (default 600).
+Expiry before any possible send means refusal (exit 3). If an earlier step of setup --hosted or recover may have
+moved funds before expiry, the result is unknown (exit 5). Check steps, tx and budget status.
 
 --site URL is accepted by every command. Where a site is recorded (setup --hosted) and it differs, the command refuses
 (exit 2); where it does not matter, it is ignored. For an owner action a site is
@@ -229,11 +195,10 @@ yet, and the owner still has to approve the rest. Either way, reply to the owner
 (you may add one short line before it), and end your turn. When they say they've approved, run
 superstables budget wait --id ID --shown. In a terminal, or with --wait: waits for the owner. Either way the approval
 link also opens in the default browser, unless --no-open, or, when not in a terminal, over SSH.
-The approval link expires after --timeout seconds (default 600, from 10 to 3600). If it expires before the owner's
-wallet was asked to send, the command ends refused_precheck (exit 3) and that approval sent nothing: run the same
-command again for a new one. If the wallet was asked and no transaction came back, the result is unknown (exit 5).
-setup --hosted with --grant or --fund, and recover, can ask more than once: an earlier step may already have completed
-(read steps, tx and budget status).
+The approval link expires after --timeout seconds (default 600, from 10 to 3600). Expiry before any possible send
+means refused_precheck (exit 3). If the wallet was asked and no transaction came back, or if an earlier step of
+setup --hosted or recover may have moved funds before expiry, the result is unknown (exit 5). Check steps, tx and
+budget status before continuing.
 One owner approval at a time per rail and chain. --replace cancels a pending one: only at the owner's request, after
 they cancelled any open wallet prompt.
 Unattended tests only: --owner-key-file PATH --yes signs with that key file instead of the owner's wallet.
@@ -321,11 +286,10 @@ yet, and the owner still has to approve the rest. Either way, reply to the owner
 (you may add one short line before it), and end your turn. When they say they've approved, run
 superstables budget wait --id ID --shown. In a terminal, or with --wait: waits for the owner. Either way the approval
 link also opens in the default browser, unless --no-open, or, when not in a terminal, over SSH.
-The approval link expires after --timeout seconds (default 600, from 10 to 3600). If it expires before the owner's
-wallet was asked to send, the command ends refused_precheck (exit 3) and that approval sent nothing: run the same
-command again for a new one. If the wallet was asked and no transaction came back, the result is unknown (exit 5).
-setup --hosted with --grant or --fund, and recover, can ask more than once: an earlier step may already have completed
-(read steps, tx and budget status).
+The approval link expires after --timeout seconds (default 600, from 10 to 3600). Expiry before any possible send
+means refused_precheck (exit 3). If the wallet was asked and no transaction came back, or if an earlier step of
+setup --hosted or recover may have moved funds before expiry, the result is unknown (exit 5). Check steps, tx and
+budget status before continuing.
 One owner approval at a time per rail and chain. --replace cancels a pending one: only at the owner's request, after
 they cancelled any open wallet prompt.
 Unattended tests only: --owner-key-file PATH --yes signs with that key file instead of the owner's wallet.
@@ -420,11 +384,10 @@ yet, and the owner still has to approve the rest. Either way, reply to the owner
 (you may add one short line before it), and end your turn. When they say they've approved, run
 superstables budget wait --id ID --shown. In a terminal, or with --wait: waits for the owner. Either way the approval
 link also opens in the default browser, unless --no-open, or, when not in a terminal, over SSH.
-The approval link expires after --timeout seconds (default 600, from 10 to 3600). If it expires before the owner's
-wallet was asked to send, the command ends refused_precheck (exit 3) and that approval sent nothing: run the same
-command again for a new one. If the wallet was asked and no transaction came back, the result is unknown (exit 5).
-setup --hosted with --grant or --fund, and recover, can ask more than once: an earlier step may already have completed
-(read steps, tx and budget status).
+The approval link expires after --timeout seconds (default 600, from 10 to 3600). Expiry before any possible send
+means refused_precheck (exit 3). If the wallet was asked and no transaction came back, or if an earlier step of
+setup --hosted or recover may have moved funds before expiry, the result is unknown (exit 5). Check steps, tx and
+budget status before continuing.
 One owner approval at a time per rail and chain. --replace cancels a pending one: only at the owner's request, after
 they cancelled any open wallet prompt.
 Unattended tests only: --owner-key-file PATH --yes signs with that key file instead of the owner's wallet.
@@ -538,20 +501,7 @@ gas). Without them, buy refuses (exit 3) and signs nothing; next names the owner
 evm: nothing is signed unless the agent key can pay, at the current fee, the gas for the pull and for the cancel and
 return a failed purchase would need. Otherwise buy refuses (exit 3) and next names fund-agent: tell the owner.
 
-The owner's steps, in order, once per rail and chain:
-  evm     setup, fund-agent, doctor, grant.
-          setup: the owner connects their wallet and signs a free message; this machine gets an agent key.
-          fund-agent: the owner sends the agent key a little of the chain's gas token (ETH on Base Sepolia, Arbitrum
-          Sepolia, Ethereum Sepolia and Robinhood Chain Testnet, USDC on Arc Testnet, POL on Polygon Amoy, CREDIT on
-          SKALE Base Sepolia; on the mainnets, ETH on Base, Arbitrum One, Ethereum and Robinhood Chain, USDC on Arc, POL
-          on Polygon, CREDIT on SKALE Base) so it can pay for its own transactions. On Arc, that gas transfer is USDC,
-          separate from the budget allowance. A mainnet has no faucet: the owner adds the real tokens to their wallet.
-          grant: an allowance (USDC approve; USDG on Robinhood Chain and its testnet) from the owner's wallet to the agent key.
-          The token stays in the owner's wallet until a purchase: each buy pulls exactly its price, then pays the seller.
-  tempo   setup, grant. grant authorizes the agent's access key to spend the owner's OUSD (pathUSD on moderato) up to a limit, until an
-          expiry (default 24 hours). The agent needs no gas: fees come from the owner.
-  solana  setup, fund-agent, doctor, grant. fund-agent sends the agent SOL for fees (default 0.01). grant makes the agent
-          the delegate of the owner's USDC account, up to the amount; the USDC stays in the owner's account until a purchase.
+For the owner steps on each rail, see superstables budget setup --help.
 
 --chain C: evm base-sepolia, arc-testnet, arbitrum-sepolia, polygon-amoy, skale-base-sepolia, ethereum-sepolia, robinhood-testnet, base (default), arc, arbitrum, polygon, skale-base, ethereum, robinhood;
   tempo moderato, tempo (default); solana devnet, solana (default). superstables budget --help maps chain names to rails.
@@ -649,11 +599,10 @@ yet, and the owner still has to approve the rest. Either way, reply to the owner
 (you may add one short line before it), and end your turn. When they say they've approved, run
 superstables budget wait --id ID --shown. In a terminal, or with --wait: waits for the owner. Either way the approval
 link also opens in the default browser, unless --no-open, or, when not in a terminal, over SSH.
-The approval link expires after --timeout seconds (default 600, from 10 to 3600). If it expires before the owner's
-wallet was asked to send, the command ends refused_precheck (exit 3) and that approval sent nothing: run the same
-command again for a new one. If the wallet was asked and no transaction came back, the result is unknown (exit 5).
-setup --hosted with --grant or --fund, and recover, can ask more than once: an earlier step may already have completed
-(read steps, tx and budget status).
+The approval link expires after --timeout seconds (default 600, from 10 to 3600). Expiry before any possible send
+means refused_precheck (exit 3). If the wallet was asked and no transaction came back, or if an earlier step of
+setup --hosted or recover may have moved funds before expiry, the result is unknown (exit 5). Check steps, tx and
+budget status before continuing.
 One owner approval at a time per rail and chain. --replace cancels a pending one: only at the owner's request, after
 they cancelled any open wallet prompt.
 Unattended tests only: --owner-key-file PATH --yes signs with that key file instead of the owner's wallet.
@@ -718,11 +667,10 @@ yet, and the owner still has to approve the rest. Either way, reply to the owner
 (you may add one short line before it), and end your turn. When they say they've approved, run
 superstables budget wait --id ID --shown. In a terminal, or with --wait: waits for the owner. Either way the approval
 link also opens in the default browser, unless --no-open, or, when not in a terminal, over SSH.
-The approval link expires after --timeout seconds (default 600, from 10 to 3600). If it expires before the owner's
-wallet was asked to send, the command ends refused_precheck (exit 3) and that approval sent nothing: run the same
-command again for a new one. If the wallet was asked and no transaction came back, the result is unknown (exit 5).
-setup --hosted with --grant or --fund, and recover, can ask more than once: an earlier step may already have completed
-(read steps, tx and budget status).
+The approval link expires after --timeout seconds (default 600, from 10 to 3600). Expiry before any possible send
+means refused_precheck (exit 3). If the wallet was asked and no transaction came back, or if an earlier step of
+setup --hosted or recover may have moved funds before expiry, the result is unknown (exit 5). Check steps, tx and
+budget status before continuing.
 One owner approval at a time per rail and chain. --replace cancels a pending one: only at the owner's request, after
 they cancelled any open wallet prompt.
 Unattended tests only: --owner-key-file PATH --yes signs with that key file instead of the owner's wallet.
@@ -815,9 +763,8 @@ checks the request on superstables.com, then reruns the original owner command w
 cancellation, and it is refused once the wallet was asked), or gives the approval up in their own terminal (wait --id ID
 --abandon). Clearing the chain's approval lock with unlock does not resolve the request: its outcome stays unknown, and
 the next wait can lock the chain again.
-When the approval link expired before the owner's wallet was asked to send: state refused_precheck, exit 3, and that
-approval sent nothing; after setup --hosted with --grant or --fund, or recover, an earlier step may have completed (read
-steps, tx and budget status). Run the owner command again for a new one (setup reuses the agent key it created).
+Expiry before any possible send means refused_precheck (exit 3). If an earlier step of setup --hosted or recover
+may have moved funds before expiry, the result is unknown (exit 5). Check steps, tx and budget status.
 --abandon has two uses. The owner runs it themselves, in their own terminal; an agent must not. The client checks for a terminal
 and a typed confirmation, not who is typing. For a buy-once purchase the site never ends: it reads the site once; if the purchase still has
 no final answer, keeps its record, marks it given up with the time, and returns state unknown, exit 5, final true. The

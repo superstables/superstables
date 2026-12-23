@@ -940,9 +940,7 @@ With `--testnet`, every budget command refuses a mainnet chain, `revoke` include
 
 **What is still outside the code.**
 
-- **Evidence from real runs.** The mainnet facts were read on chain with read-only calls and measured from one computer on one
-  day; no payment has been made on a mainnet by this client's tests. Finality times and RPC limits change, so the manifest
-  says when each was measured.
+- **Mainnet measurements.** The client manifest uses read-only chain data. Finality times and RPC limits can change. The manifest records when each was measured.
 - **Package provenance.** The npm package is published without npm provenance, so nothing on the registry ties it to a commit;
   rebuilding it is the check ([checking a build](install.md#checking-a-build-against-its-commit)).
 - **The site.** This page covers the client. superstables.com has its own mainnet setting: which mainnets it lists and approves

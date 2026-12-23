@@ -276,12 +276,15 @@ describe("help", () => {
     const r = await budget(["--help"]);
     expect(r.code).toBe(0);
     for (const part of [
-      "Start here, the owner",
-      "Start here, the agent",
+      "Only the owner approves",
+      "superstables budget status --rail evm",
+      "superstables budget preflight --rail evm",
+      "superstables budget buy --rail evm",
+      "stop and ask the owner",
       "base-sepolia (Base Sepolia, default)",
       "Base Sepolia, Arc Testnet, Arbitrum Sepolia, Polygon Amoy, SKALE Base Sepolia, Ethereum Sepolia and Robinhood Chain Testnet are evm",
       "Tempo Moderato is tempo; Solana devnet is solana",
-      "evm     setup, fund-agent, doctor, grant.",
+      "evm and solana: setup, fund-agent, doctor, grant. On tempo: setup, grant.",
       "ssh -L PORT:127.0.0.1:PORT",
       "4  paid, not delivered",
       "keys/budget/<rail>-agent.env",
@@ -290,6 +293,9 @@ describe("help", () => {
 
   it("budget --help lists the steps on this computer before --hosted, and --hosted says it needs an account", async () => {
     const r = await budget(["--help"]);
+    expect(r.stdout).toMatch(/Commands \(each takes --help\):[\s\S]+Rails and chains/);
+    expect(r.stdout).not.toContain("The owner's steps, in order");
+    expect((await budget(["setup", "--help"])).stdout).toContain("The owner's steps, in order");
     const local = r.stdout.indexOf("superstables budget setup --rail evm ");
     const hosted = r.stdout.indexOf("setup --rail evm --key-store os-keychain --hosted");
     expect(local).toBeGreaterThan(-1);
@@ -308,6 +314,10 @@ describe("help", () => {
 
   it("buy --help says what --max is and what a buy needs first", async () => {
     const r = await budget(["buy", "--help"]);
+    expect(r.stdout).not.toContain("The owner's steps, in order");
+    for (const term of ["superstables budget setup --help", "the gas for the pull and for the cancel", "--pay-to ADDR", "--op ID", "reconcile"]) {
+      expect(r.stdout).toContain(term);
+    }
     expect(r.stdout).toContain("--max 0.02 means 0.02 USDC");
     expect(r.stdout).toContain("the owner has run setup and grant (on evm and solana also fund-agent)");
     expect(r.stdout).toContain("superstables budget status --rail R");

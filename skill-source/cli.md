@@ -257,7 +257,7 @@ Owner request progress:
 
 `superstables budget` prints logs on stderr and ends stdout with one line, `RESULT {...}`: read the last line. Every `budget` command also takes `--json`: stdout is then that object alone, without `RESULT `, and an owner command's `APPROVE` line goes to stderr. `find`, `quote`, `pay`, `status`, `receipts` and `attempts` take `--json` and print one JSON value on stdout.
 
-Read `final` first. It keeps its meaning from before `chain_final` existed: `false` while an owner approval is open or a buy-once `unknown` can still be read by `wait`, `true` otherwise. `landed` is the one other `final: false` with exit 0: an owner action that is in a block but not final on the chain yet. Then read `state`, `next` and `reason`. `chain_final` is separate: `true` after a matching payment meets chain finality, `false` for included-but-not-final payments, and `null` when no current matching inclusion is established. Paid provisional results have `final: true`, `chain_final: false`; check finality later with `reconcile` or `wait`. For purchases, `paid` and `delivered` are separate facts. An unknown amount is `null`, never `"0"`.
+Read `final` first. It is `false` while approval is open, when an owner action or setup step has `landed` but awaits finality, or when an unresolved result still needs follow-up with `wait`. For `landed`, follow `next` before starting another owner action. Then read `state`, `next` and `reason`. `chain_final` is separate: `true` after a matching payment meets chain finality, `false` for included-but-not-final payments, and `null` when no current matching inclusion is established. Paid provisional results have `final: true`, `chain_final: false`; check finality later with `reconcile` or `wait`. For purchases, `paid` and `delivered` are separate facts. An unknown amount is `null`, never `"0"`.
 
 Exit codes share one table, but a missing budget shows differently per command:
 
@@ -266,10 +266,10 @@ Exit codes share one table, but a missing budget shows differently per command:
 | `budget status` | 0 | Read: a budget exists here; check `remaining`, expiry, `revoked` |
 | `budget status` | 1 | No budget set up here (`reason` says so), or the chain could not be read. Nothing is wrong with the command |
 | `budget preflight` | 0 / 1 | The seller's offer was read / no usable offer on this chain. Works with no budget |
-| `budget buy` | 3 | Refused before signing: no setup or grant here, over `--max`, wrong payee or token, too little left. `paid: false`, no `tx`; with a `tx`, safety rule 12 applies |
-| owner commands, `budget buy-once`, `budget wait` | 0 | Done, or `waiting_owner` with `final: false`: reply with `message_for_owner` and end your turn; `wait --id ID --shown` when the owner says they've approved |
+| `budget buy` | 3 | A new purchase was refused before signing (no setup or grant, over `--max`, wrong payee or token, too little left). Never raise `--max` or drop `--pay-to`. A repeated `--op` may already have paid. Check `paid` and `tx` and follow safety rule 12 |
+| owner commands, `budget buy-once`, `budget wait` | 0 | Done, `landed` (follow `next` to check finality), or `waiting_owner` with `final: false`: reply with `message_for_owner` and end your turn; `wait --id ID --shown` when the owner says they've approved |
 | owner commands, `budget buy-once`, `budget wait` | 1 | Failed. An owner command whose wallet was asked to send says this only when the chain proves its transaction changed nothing: `proof` names how (`reverted`, `blockhash_expired`) |
-| owner commands, `budget buy-once`, `budget wait` | 3 | The owner rejected it or the approval link expired before the wallet was asked to send (buy-once: also over `--max`). Nothing was sent. If an earlier step of a setup on superstables.com with `--grant` or `--fund`, or of `recover`, sent a transaction, the answer is exit 5 instead |
+| owner commands, `budget buy-once`, `budget wait` | 3 | The owner rejected it or the approval link expired before the wallet was asked to send (buy-once: also over `--max`). For buy-once, earlier evidence of possible payment means exit 5. If an earlier step of a setup on superstables.com with `--grant` or `--fund`, or of `recover`, sent a transaction, the answer is exit 5 instead |
 | `budget wait` | 2 | `show_owner_first`: you ran it without `--shown`, so it read nothing and says nothing about payment. Reply with `message_for_owner` first and end your turn |
 | `budget wait` | 5 | Also `unknown` with `final: false` when it refuses a flag (a mistyped one, or one `wait` does not take) for an approval that exists here, or cannot read that approval's record. It read and changed nothing, and the approval may have sent: follow `next`, then run `wait --id ID --shown` again before any other owner command on that chain |
 | `quote` | 1 / 3 | Not a paid endpoint or not payable here / the spend policy refuses it |
@@ -278,20 +278,15 @@ Exit codes share one table, but a missing budget shows differently per command:
 | `pay`, `status ATTEMPT_ID` | 3 | The owner rejected it (`denied`), or the spend policy refused it |
 | any | 2 | Bad input, nothing done (also a used or expired quote): fix the command, read `--help`. `budget wait` on an approval that exists here answers bad input with exit 5 instead (above) |
 | any | 4 | Paid, not delivered: never pay again; report the `tx` or receipt |
-| any | 5 | Unknown, it may have paid. Busy reconcile includes `op`, `reason: "op_in_progress"` and guidance in `next`. Purchase: `budget reconcile --rail R --chain C --op ID`. `pay`: `status ATTEMPT_ID`, `receipts`. Owner action (also one whose transaction differs from the plan, or that stopped after the wallet was asked): `budget status`, wallet activity, and `steps` and `tx` when present. With `final: false` and `message_for_owner` (`recover`, after the agent's own revoke), the owner still has to approve: reply with `message_for_owner` and end your turn, as for `waiting_owner` |
+| any | 5 | Unknown. Never repeat a paid or uncertain purchase. For `buy`, run `budget reconcile --rail R --chain C --op ID` with the original ID, adding `--testnet` on testnets. Busy reconcile includes `op`, `reason: "op_in_progress"` and guidance in `next`. For `buy-once`, run `budget wait --id ID --shown` again on the same network. For `pay`, check `status ATTEMPT_ID` and `receipts`. |
+
+For an owner transaction that differs from the plan or a command that stopped after a possible send, check `budget status`, wallet activity, `steps` and `tx`. If an earlier step may have moved funds, a later refusal or proven failure still gives exit 5. With `final: false` and `message_for_owner` (`recover`, after the agent's own revoke), the owner still has to approve. Reply with `message_for_owner` and end your turn.
 
 In a coding agent, when the connector is signed in and offers `submit_budget_request` (coding agents only; a chat app never uses it), an approval on superstables.com for `setup --hosted` or `grant` on the `evm` rail goes through it: sign with `--sign-only`, send the printed block unchanged, then `wait --site-request`. See "Sending a budget request through the connector" in [references/budget.md](references/budget.md). Without it, or on any other rail, use the commands as written above.
 
 After each `budget` owner command or `buy`, show the result from the connector when it is signed in, and keep the CLI's result when the two disagree: see "Showing each result on screen" in [references/budget.md](references/budget.md). To revoke, use `request_budget_revoke` when the connector is signed in, and `budget revoke` when it is not.
 
-## Discovery configuration (optional)
-
-The defaults work. Change them only when the user asks:
-
-- `SUPERSTABLES_INDEX_URL`: another index with the same API (one you run), or `off` to use only the built-in listings.
-- `SUPERSTABLES_DEMO_SERVICES=on` (or `find --demo`): also list Superstables' testnet services from the catalogue on superstables.com, read from `SUPERSTABLES_CATALOGUE_URL` (`off` skips it). Most return prepared sample output and are marked simulated; the market data service returns live prices.
-
-The index format the client reads is in [references/discovery.md](references/discovery.md).
+Use the default discovery sources unless the owner asks to change them. See [Discovery](references/discovery.md).
 
 ## References
 
