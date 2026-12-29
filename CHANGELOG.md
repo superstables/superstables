@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.9] - Clearer CLI help and budget recovery
+
 - Shortened CLI help and clarified when to wait, reconcile a purchase or check a partially completed budget approval.
 
 ## [1.4.8] - Updated client guides and CLI help
@@ -465,7 +467,8 @@ extension and how to confirm which build is running.
 - With `--wallet local` the key is a file on the machine, readable by any process running as the
   owner. That mode exists for a machine with no browser.
 
-[Unreleased]: https://github.com/superstables/superstables/compare/v1.4.8...HEAD
+[Unreleased]: https://github.com/superstables/superstables/compare/v1.4.9...HEAD
+[1.4.9]: https://github.com/superstables/superstables/compare/v1.4.8...v1.4.9
 [1.4.8]: https://github.com/superstables/superstables/compare/v1.4.7...v1.4.8
 [1.4.7]: https://github.com/superstables/superstables/compare/v1.4.6...v1.4.7
 [1.4.6]: https://github.com/superstables/superstables/compare/v1.4.5...v1.4.6
