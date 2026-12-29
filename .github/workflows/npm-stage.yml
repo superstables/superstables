@@ -103,8 +103,10 @@ jobs:
               echo "::add-mask::$NPM_CREDENTIAL"
               echo "npm accepts this workflow as a trusted publisher of @superstables/client." ;;
             400|401|403|404|422)
-              MESSAGE=$(field .message)
-              echo "::$LEVEL::npm refused this workflow as a trusted publisher of @superstables/client: HTTP $HTTP, ${MESSAGE:-no message}"
+              # A proxy can return the same status. Only act on a publisher-specific npm response.
+              jq -e 'type == "object" and (.message | strings | test("trusted publish(er|ing)"; "i"))' <<<"$BODY" >/dev/null 2>&1 \
+                || unchecked "HTTP $HTTP without a trusted publisher explanation from npm"
+              echo "::$LEVEL::npm refused this workflow as a trusted publisher of @superstables/client: HTTP $HTTP"
               echo "On npmjs.com, the package's Settings, Trusted Publisher must name exactly: organization superstables,"
               echo "repository superstables, workflow npm-stage.yml, no environment. An entry that did not publish within"
               echo "2 days of being made has expired: delete it and add it again."

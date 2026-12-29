@@ -337,8 +337,9 @@ inclusion is established. Check `paid` and `delivered` separately.
   For `buy-once`, run `superstables budget wait --id ID --shown` again, including when `final: false`.
   Keep the original chain and add `--testnet` for testnets.
 - For an owner action, check `steps`, `tx`, `superstables budget status` and wallet activity.
-  If an earlier step of hosted setup or `recover` may have moved funds, a later refusal or failure
-  gives exit 5 even if that later step has proof of failure. If `recover` returns `final: false` and
+  If an earlier step of setup on superstables.com may have moved funds, a later refusal or failure
+  gives exit 5. For `recover`, a proven failure can give exit 1 even after a successful revoke.
+  On exit 1 or 5, check `tx` for earlier transactions before continuing. If `recover` returns `final: false` and
   `message_for_owner`, the owner still needs to approve. Send that message and end your turn.
 
 Every command and flag: [Budget CLI reference](cli-budget.md). The rails, every chain and its
